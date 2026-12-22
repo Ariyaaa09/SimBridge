@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.1.0 — 2026-12-23
+
+- The iPhone app can keep working after it is swiped away (Settings › Work when the app is closed). While the iPhone has
+  no link, the Android phone sends an iBeacon; iOS starts the closed app for it and the link comes back. Needs Location
+  set to Always with Precise Location, and this version on both phones.
+- iPhone: the name under the icon is Phone (the language files still said SimBridge).
+
 ## 2.0.1 — 2026-12-22
 
 - Android: on the Xiaomi 12 Lite the phone's own microphone stays out of bridged calls (its uplink cannot be checked,

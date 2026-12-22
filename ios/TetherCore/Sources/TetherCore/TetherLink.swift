@@ -216,6 +216,9 @@ public final class TetherLink: NSObject {
     /// the back-off from earlier failures is forgotten: opening the app must link within seconds.
     public func appBecameActive() { connectAfresh("app active without a session: connecting afresh") }
 
+    /// SimBridge: iOS reported the Android phone's wake beacon to a suspended app.
+    public func wokenByBeacon() { connectAfresh("woken by the wake beacon without a session: connecting afresh") }
+
     private func connectAfresh(_ why: String) {
         queue.async {
             guard self.isPaired, self.session == nil, !self.settingUp else { return }

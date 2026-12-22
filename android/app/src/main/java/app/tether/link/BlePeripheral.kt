@@ -31,7 +31,7 @@ import java.util.concurrent.ConcurrentHashMap
  * which triggers one-time bonding), accepts L2CAP channels, and offers the GATT fallback pipe.
  */
 @SuppressLint("MissingPermission")
-class BlePeripheral(private val ctx: Context, private val onTransport: (Transport) -> Unit) {
+class BlePeripheral(private val ctx: Context, wakeUuid: () -> UUID, private val onTransport: (Transport) -> Unit) {
     companion object {
         /**
          * Debug only (`tools/dbg.sh l2cap off`): no L2CAP listener, so clients link over GATT (comparing transports).
@@ -73,6 +73,12 @@ class BlePeripheral(private val ctx: Context, private val onTransport: (Transpor
     @Volatile var advertising = false; private set
 
     val enabled get() = adapter?.isEnabled == true
+    /** SimBridge: relaunches the iPhone app after it was swiped away. */
+    private val beacon = WakeBeaconSender({ adapter }, wakeUuid)
+
+    /** [away]: an iPhone is paired and has no session (every 5 s, Hub.wakeBeacon). */
+    fun wakeBeacon(away: Boolean) = beacon.tick(away && running && enabled)
+    fun wakeBeaconNow() { if (running && enabled) beacon.urgent() }
 
     @Synchronized fun start() {
         if (running || !enabled) return
@@ -96,6 +102,7 @@ class BlePeripheral(private val ctx: Context, private val onTransport: (Transpor
         runCatching { adapter?.bluetoothLeAdvertiser?.stopAdvertisingSet(advCallback) }   // also a pending start's set
         startPending = false
         advSet = null
+        beacon.stop()
         runCatching { l2cap?.close() }
         l2cap = null
         psm = 0   // a later start without L2CAP must not offer the closed channel's PSM

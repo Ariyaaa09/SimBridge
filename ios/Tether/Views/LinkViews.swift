@@ -54,14 +54,7 @@ struct LinkView: View {
                         .accessibilityIdentifier("link.firstCall")
                     }
 
-                    Section {
-                        Label {
-                            JustifiedText("Tether keeps the link in the background and when the screen is locked. Swiping Tether away in the app switcher stops it until you open it again: iOS does not relaunch a force-quit app for Bluetooth.")
-                                .font(.v(.footnote))
-                        } icon: {
-                            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.yellow)
-                        }
-                    }
+                    WakeSection()
                 }
 
                 SigningSection()
@@ -1358,6 +1351,7 @@ struct BatteryAlertSection: View {
 @MainActor
 enum AppReset {
     static func run(_ model: AppModel) {
+        WakeWhenClosed.shared.set(false)   // the regions are kept by iOS, not by the app
         model.unpair()
         if let id = Bundle.main.bundleIdentifier { UserDefaults.standard.removePersistentDomain(forName: id) }
         UserDefaults.standard.synchronize()

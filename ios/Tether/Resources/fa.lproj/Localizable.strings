@@ -101,7 +101,6 @@
 "Touch to return to call" = "برای بازگشت به تماس لمس کنید";
 "Message too long" = "پیام خیلی طولانی است";
 "Will send when the Android phone is back in reach" = "وقتی گوشی اندروید در دسترس باشد ارسال می‌شود";
-"Tether keeps the link in the background and when the screen is locked. Swiping Tether away in the app switcher stops it until you open it again: iOS does not relaunch a force-quit app for Bluetooth." = "‏SimBridge در پس‌زمینه و با صفحهٔ قفل هم وصل می‌ماند. اگر آن را از لیست برنامه‌ها ببندید، تا باز کردن دوباره قطع می‌شود.";
 "Text Message • SMS" = "پیامک";
 "Not Delivered" = "تحویل نشد";
 "Sending…" = "در حال ارسال…";
@@ -474,3 +473,11 @@
 "Details" = "جزئیات";
 "More" = "بیشتر";
 "Search" = "جستجو";
+
+/* Settings › Work when the app is closed */
+"Work when the app is closed" = "کار کردن با برنامهٔ بسته";
+"Last started by itself" = "آخرین باز شدن خودکار";
+"After you swipe the app away, iOS starts it again in the background when the Android phone is near. iOS allows this only for apps with the Location permission; your location is never read or sent. When this is off, a swiped-away app gets no calls or messages until you open it." = "وقتی برنامه را از لیست برنامه‌ها می‌بندید، اگر گوشی اندروید نزدیک باشد iOS آن را دوباره در پس‌زمینه باز می‌کند. iOS این کار را فقط برای برنامه‌ای انجام می‌دهد که اجازهٔ موقعیت مکانی دارد؛ موقعیت شما هیچ‌وقت خوانده یا فرستاده نمی‌شود. اگر این گزینه خاموش باشد، برنامهٔ بسته تا وقتی بازش نکنید تماس و پیام نمی‌گیرد.";
+"Not working yet: in Settings › Location choose Always." = "هنوز کار نمی‌کند: در تنظیمات › Location گزینهٔ Always را انتخاب کنید.";
+"Not working yet: in Settings › Location turn on Precise Location." = "هنوز کار نمی‌کند: در تنظیمات › Location گزینهٔ Precise Location را روشن کنید.";
+"Background App Refresh is off for this app or for the iPhone (Low Power Mode turns it off too): turn it on in Settings." = "‏Background App Refresh برای این برنامه یا کل آیفون خاموش است (حالت کم‌مصرف هم آن را خاموش می‌کند): در تنظیمات روشنش کنید.";

@@ -21,6 +21,8 @@ jobs:
           x=$(ls -d /Applications/Xcode_*.app | grep -v -i beta | sort -V | tail -1)
           echo "DEVELOPER_DIR=$x/Contents/Developer" >> "$GITHUB_ENV"
           DEVELOPER_DIR=$x/Contents/Developer xcrun simctl list runtimes
+      - name: The beacon's test value
+        run: cd ios/TetherCore && swift test --filter WakeBeaconTests 2>&1 | tail -5
       - run: brew install xcodegen && cd ios && xcodegen generate --quiet
       - name: Build for the Simulator
         working-directory: ios
@@ -44,11 +46,12 @@ jobs:
             xcrun simctl launch "$dev" "$id" -TetherDemo -TetherDemoQuiet -TetherDemoLinked "$@" -AppleLanguages '(en)' -AppleLocale en_US
             sleep 25; xcrun simctl io "$dev" screenshot "out/$n.png"; }
           shot warmup -TetherDemoRecents
-          shot card -TetherDemoRecents -TetherDemoCard
+          xcrun simctl privacy "$dev" grant location-always "$id"
+          shot wake -TetherDemoWake
+          xcrun simctl spawn "$dev" launchctl list | grep "$id" > out/wake-running.txt || echo "not running" > out/wake-running.txt
+          xcrun simctl spawn "$dev" log show --last 2m --style compact --predicate 'process == "Tether" OR (process == "locationd" AND eventMessage CONTAINS[c] "wake")' | grep -iE "wake|monitor|region|fatal|crash" | tail -80 > out/wake-log.txt || true
+          cp "$(xcrun simctl get_app_container "$dev" "$id" data)/Library/Application Support/link-log.txt" out/wake-journal.txt || true
           shot call -TetherDemoCall
-          sleep 20; xcrun simctl io "$dev" screenshot out/call2.png
-          xcrun simctl spawn "$dev" log show --last 3m --style compact --predicate 'process == "Tether" AND eventMessage CONTAINS "["' | grep -E "demo|calls|CallKit" | tail -60 > out/call-log.txt || true
-          shot keypad -TetherDemoCall -TetherDemoKeypad 1
           find ~/Library/Logs/DiagnosticReports -name 'Tether*' -exec cp {} out/ \; 2>/dev/null || true
       - uses: actions/upload-artifact@v7
         if: always()

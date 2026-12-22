@@ -14,8 +14,10 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
             let c = UNMutableNotificationContent()
             c.title = String(localized: "Calls paused")
             c.body = String(localized: "The app was closed. Open it again to keep receiving calls and messages from your Android phone.")
-            UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "app-closed", content: c,
-                trigger: UNTimeIntervalNotificationTrigger(timeInterval: 1, repeats: false)))
+            // SimBridge: iOS should start the app again (WakeWhenClosed); say so only if it has not after 3 minutes.
+            let wait: TimeInterval = WakeWhenClosed.shared.status == .on ? 180 : 1
+            UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: WakeWhenClosed.closedNote, content: c,
+                trigger: UNTimeIntervalNotificationTrigger(timeInterval: wait, repeats: false)))
         }
     }
 
@@ -26,6 +28,9 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         Notifications.shared.setUp()
         MainActor.assumeIsolatedCompat {
             _ = AppModel.shared.calls // CXProvider must exist before a call can be reported
+            let inBackground = application.applicationState == .background
+            if inBackground { AppModel.shared.appActive = false }
+            WakeWhenClosed.shared.start(inBackground: inBackground)
         }
         return true
     }
@@ -162,6 +167,7 @@ struct TetherApp: App {
                     let m = AppModel.shared
                     m.calls.checkCallKit()
                     m.requestSync()
+                    WakeWhenClosed.shared.refresh()   // a permission may have changed in Settings
                     Microphone.askIfNeeded(paired: m.isPaired, foreground: true)
                     // Coming back to the app during a call opens the call screen, like the Phone app.
                     if let c = m.callScreen, c.state != "ended", c.state != "ringing" {

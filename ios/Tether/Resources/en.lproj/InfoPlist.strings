@@ -1,5 +1,7 @@
-"CFBundleDisplayName" = "SimBridge";
-"NSBluetoothAlwaysUsageDescription" = "SimBridge LINKS TO YOUR ANDROID PHONE OVER BLUETOOTH TO CARRY ITS CALLS AND TEXTS.";
-"NSCameraUsageDescription" = "THE CAMERA SCANS THE PAIRING CODE SHOWN ON YOUR ANDROID PHONE.";
-"NSMicrophoneUsageDescription" = "YOUR VOICE GOES TO THE ANDROID PHONE DURING CALLS.";
-"NSContactsUsageDescription" = "CONTACTS YOU CHOOSE ON THIS IPHONE ARE COPIED TO YOUR ANDROID PHONE, AND WITH \"COPY CONTACTS TO THIS IPHONE\" ON, THE ANDROID PHONE'S CONTACTS ARE COPIED INTO A SimBridge GROUP HERE.";
+"CFBundleDisplayName" = "Phone";
+"NSBluetoothAlwaysUsageDescription" = "This app links to your Android phone over Bluetooth to carry its calls and texts.";
+"NSCameraUsageDescription" = "The camera scans the pairing code shown on your Android phone.";
+"NSMicrophoneUsageDescription" = "Your voice goes to the Android phone during calls.";
+"NSContactsUsageDescription" = "Contacts you choose on this iPhone are copied to your Android phone, and with “Copy contacts to this iPhone” on, the Android phone’s contacts are copied into a SimBridge group here.";
+"NSLocationWhenInUseUsageDescription" = "iOS starts this app again after you close it only when your Android phone is near. Your location is never read or sent.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "With Always, iOS can start this app again after you close it, when your Android phone is near. Your location is never read or sent.";

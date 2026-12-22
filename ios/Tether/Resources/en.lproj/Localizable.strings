@@ -99,7 +99,6 @@
 "Touch to return to call" = "Touch to return to call";
 "Message too long" = "Message too long";
 "Will send when the Android phone is back in reach" = "Will send when the Android phone is back in reach";
-"Tether keeps the link in the background and when the screen is locked. Swiping Tether away in the app switcher stops it until you open it again: iOS does not relaunch a force-quit app for Bluetooth." = "SimBridge keeps the link in the background and when the screen is locked. Swiping SimBridge away in the app switcher stops it until you open it again: iOS does not relaunch a force-quit app for Bluetooth.";
 "Text Message • SMS" = "Text Message • SMS";
 "Not Delivered" = "Not Delivered";
 "Sending…" = "Sending…";
@@ -428,3 +427,11 @@
 /* Link › Messages › SIM for texts */
 "SIM for texts" = "SIM for texts";
 "A new message starts on this SIM. A conversation starts on the SIM its other side last wrote to, so a reply goes out on the SIM the text came in on, or on the SIM you chose in that conversation. Phone's default: the Android phone's default for texts." = "A new message starts on this SIM. A conversation starts on the SIM its other side last wrote to, so a reply goes out on the SIM the text came in on, or on the SIM you chose in that conversation. Phone's default: the Android phone's default for texts.";
+
+/* Settings › Work when the app is closed */
+"Work when the app is closed" = "Work when the app is closed";
+"Last started by itself" = "Last started by itself";
+"After you swipe the app away, iOS starts it again in the background when the Android phone is near. iOS allows this only for apps with the Location permission; your location is never read or sent. When this is off, a swiped-away app gets no calls or messages until you open it." = "After you swipe the app away, iOS starts it again in the background when the Android phone is near. iOS allows this only for apps with the Location permission; your location is never read or sent. When this is off, a swiped-away app gets no calls or messages until you open it.";
+"Not working yet: in Settings › Location choose Always." = "Not working yet: in Settings › Location choose Always.";
+"Not working yet: in Settings › Location turn on Precise Location." = "Not working yet: in Settings › Location turn on Precise Location.";
+"Background App Refresh is off for this app or for the iPhone (Low Power Mode turns it off too): turn it on in Settings." = "Background App Refresh is off for this app or for the iPhone (Low Power Mode turns it off too): turn it on in Settings.";

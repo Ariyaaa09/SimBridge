@@ -162,6 +162,11 @@ jobs:
           /usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' -c 'Print CFBundleVersion' -c 'Print DTSDKName' "$app/Info.plist"
           sdk=$(/usr/libexec/PlistBuddy -c 'Print DTPlatformVersion' "$app/Info.plist")
           [ "${sdk%%.*}" -ge 26 ] || { echo "Built with the iOS $sdk SDK: iOS 26 and 27 would show the old look"; exit 1; }
+          # The language files win over Info.plist: every one of them must carry the app's name.
+          for s in "$app"/*.lproj/InfoPlist.strings; do
+            n=$(/usr/libexec/PlistBuddy -c 'Print CFBundleDisplayName' "$s"); echo "$s: $n"
+            [ "$n" = Phone ] || { echo "::error::the app is called $n in $s"; exit 1; }
+          done
           mkdir -p work/Payload dist
           cp -R "$app" work/Payload/
           (cd work && zip -qry "../dist/SimBridge-iPhone-$VERSION-unsigned.ipa" Payload)

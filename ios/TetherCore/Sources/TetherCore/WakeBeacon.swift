@@ -1,0 +1,20 @@
+#if canImport(CryptoKit)
+import CryptoKit
+#else
+import Crypto
+#endif
+import Foundation
+
+/// SimBridge: the iBeacon the Android phone sends while this iPhone has no session with it (the Android side is
+/// core/WakeBeacon.kt). iOS relaunches an app its owner swiped away when a beacon region it monitors is entered.
+public enum WakeBeacon {
+    public static let major: UInt16 = 1
+    /// The minors the Android phone moves through, so that one of them is always newly entered.
+    public static let slots = 4
+
+    /// One UUID per Android phone, from its public key.
+    public static func uuid(peripheralKey: Data) -> UUID {
+        let h = Array(SHA256.hash(data: Data("SimBridge wake beacon 1".utf8) + peripheralKey))
+        return UUID(uuid: (h[0], h[1], h[2], h[3], h[4], h[5], h[6], h[7], h[8], h[9], h[10], h[11], h[12], h[13], h[14], h[15]))
+    }
+}

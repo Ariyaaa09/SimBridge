@@ -237,7 +237,7 @@ class Hub(private val app: TetherApp) : ConnectionListener {
         // Signal / network type changes reach the iPhone within ~2 s (several changes at once send one status).
         app.sims.watch { if (radioPushPending.compareAndSet(false, true)) work.schedule({ radioPushPending.set(false); runCatching { pushStatus() } }, 2, TimeUnit.SECONDS) }
         work.scheduleWithFixedDelay({ runCatching { pushStatus(); watchdog() }.onFailure { Log.e(TAG, "watchdog", it) } }, 60, 60, TimeUnit.SECONDS)
-        work.scheduleWithFixedDelay({ runCatching { stallCheck() } }, 5, 5, TimeUnit.SECONDS)
+        work.scheduleWithFixedDelay({ runCatching { stallCheck() }; runCatching { wakeBeacon() } }, 5, 5, TimeUnit.SECONDS)
         work.scheduleWithFixedDelay({ runCatching { lePulse() } }, LinkPolicy.PULSE_EVERY_S, LinkPolicy.PULSE_EVERY_S, TimeUnit.SECONDS)
         pulseBurst()   // a restart drops the iPhone's session like an app close does
         audioCtl.scheduleWithFixedDelay({ runCatching { audio.reconcile() }.onFailure { Log.e(TAG, "audio reconcile", it) } }, 1, 1, TimeUnit.SECONDS)
@@ -952,6 +952,11 @@ class Hub(private val app: TetherApp) : ConnectionListener {
         p.pulseLe(addr)
     }
 
+    /** SimBridge: an iPhone is paired and has no session (its app may have been swiped away): core/WakeBeacon.kt. */
+    private fun iphoneAway() = app.keys.centrals().any { it.kind == "iphone" } &&
+        conns.none { it.isUp && it.kind == "iphone" && !it.transport.dry }
+    private fun wakeBeacon() { LinkService.running?.peripheral?.wakeBeacon(iphoneAway()) }
+
     /** A session whose stream is stuck mid-record (a GATT chunk lost when iOS moved the link) is ended at once. */
     private fun stallCheck() {
         for (c in conns) if (c.stalledMs() > 10_000) c.close("stream stalled mid-record")
@@ -1019,6 +1024,7 @@ class Hub(private val app: TetherApp) : ConnectionListener {
         if (info.state == "ended") { if (endedSent.put(info.cid, SystemClock.elapsedRealtime()) != null) return }
         endedSent.entries.removeIf { SystemClock.elapsedRealtime() - it.value > 60_000 }
         val to = callTargets(info.cid)
+        if (info.state == "ringing") runCatching { if (iphoneAway()) LinkService.running?.peripheral?.wakeBeaconNow() }
         Log.i(TAG, "call ${info.cid} ${info.state} → ${to.size} client(s)")
         for (c in to) {
             c.sendUrgent(Message(T.CALL_STATE, callJson(info, c)), pauseBulkAfter = info.state != "ended")

@@ -801,6 +801,8 @@ final class AppModel {
         if wasConnected && !s.isConnected { AwayAlert.shared.linkDown(true, state: s) }
         if s.isConnected { AwayAlert.shared.linkDown(false, state: s) }
         AppEvents.shared.add("link state: \(s.reportName)")
+        // SimBridge: paired with another phone, or with none: watch for the right beacon.
+        if (s.isConnected && !wasConnected) || s == .unpaired { WakeWhenClosed.shared.refresh() }
         if case .connected(let t) = s { extensionPort.transport = t }
         if s.isConnected && !wasConnected {
             // Before the sync: it carries what the extensions speak.

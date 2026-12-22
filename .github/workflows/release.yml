@@ -1,0 +1,251 @@
+# Builds and publishes a GitHub Release when a version tag (v1.2.3, v1.2.3-rc.1) is pushed: Android APKs of the A54
+# app and the Android client, an unsigned iPhone app (.ipa) for sideloading tools that re-sign, SHA256SUMS and build
+# provenance attestations, and altstore.json (an AltStore / SideStore source for the IPA, tools/altstore-source.py).
+# REGISTER: "Run workflow" on main needs no tag: the version comes from the VERSION file and the tag v<VERSION> is
+# created with the release.
+name: Release
+on:
+  push:
+    tags: ["v*.*.*", "V*.*.*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Leave empty: the version comes from the VERSION file"
+        required: false
+        default: ""
+      mac:
+        description: "Mac for the iPhone build (GitHub cancels it after 15 min without a free Mac: run again with another)"
+        type: choice
+        options: [macos-15, macos-26, macos-15-intel]
+        default: macos-15
+permissions:
+  contents: read
+concurrency:
+  group: release
+  cancel-in-progress: false
+env:
+  # Maven Central answers shared runners with 429 Too Many Requests at busy times; Google's mirror of it does not.
+  TETHER_MAVEN_CENTRAL_MIRROR: https://maven-central.storage-download.googleapis.com/maven2/
+  TAG: ${{ github.event.inputs.tag || (github.event_name == 'push' && github.ref_name) || '' }}
+
+jobs:
+  check:
+    name: Tag matches VERSION
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      tag: ${{ steps.v.outputs.tag }}
+      prerelease: ${{ steps.v.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && github.sha || env.TAG }}
+      - id: v
+        run: |
+          version=$(tr -d '[:space:]' < VERSION)
+          [ -n "$TAG" ] || TAG="v$version"
+          if [ "v$version" != "$(echo "$TAG" | tr "[:upper:]" "[:lower:]")" ]; then
+            echo "::error::tag $TAG does not match VERSION ($version)"; exit 1
+          fi
+          marketing=${version%%-*}
+          grep -q "^    MARKETING_VERSION: \"$marketing\"" ios/project.yml ||
+            { echo "::error::ios/project.yml MARKETING_VERSION is not $marketing (run tools/release.sh)"; exit 1; }
+          sudo apt-get install -y zsh >/dev/null
+          code=$(zsh tools/release.sh --code "$version")
+          grep -q "^    CURRENT_PROJECT_VERSION: \"$code\"" ios/project.yml ||
+            { echo "::error::ios/project.yml CURRENT_PROJECT_VERSION is not $code (run tools/release.sh)"; exit 1; }
+          zsh tools/release.sh --notes "$version" > /dev/null ||
+            { echo "::error::CHANGELOG.md has no section '## $version'"; exit 1; }
+          case $version in *-*) pre=true ;; *) pre=false ;; esac
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$pre" >> "$GITHUB_OUTPUT"
+
+  android:
+    name: Android APKs
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && github.sha || env.TAG }}
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Release key from the repository secrets
+        id: key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.TETHER_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.TETHER_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.TETHER_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.TETHER_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            {
+              echo "tether.signing.storeFile=$RUNNER_TEMP/release.jks"
+              echo "tether.signing.storePassword=$KEYSTORE_PASSWORD"
+              echo "tether.signing.keyAlias=$KEY_ALIAS"
+              echo "tether.signing.keyPassword=$KEY_PASSWORD"
+            } >> android/local.properties
+            echo "suffix=" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::no release key in the repository secrets: the APKs are signed with a throw-away debug key"
+            echo "suffix=-debug-signed" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Unit tests and release builds
+        working-directory: android
+        run: >
+          ./gradlew --console=plain
+          :core:testDebugUnitTest :app:testDebugUnitTest :helper:testDebugUnitTest :client:testDebugUnitTest
+          :app:assembleRelease :client:assembleRelease
+      - name: Name the APKs
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+          SUFFIX: ${{ steps.key.outputs.suffix }}
+        run: |
+          mkdir -p dist
+          cp android/app/build/outputs/apk/release/app-release.apk "dist/REGISTER-Android-$VERSION$SUFFIX.apk"
+          cp android/client/build/outputs/apk/release/client-release.apk "dist/REGISTER-Client-$VERSION$SUFFIX.apk"
+          aapt2=$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort | tail -1)
+          "$aapt2" dump badging "dist/REGISTER-Android-$VERSION$SUFFIX.apk" | head -1
+          rm -f "$RUNNER_TEMP/release.jks"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android
+          path: dist/
+          if-no-files-found: error
+
+  apple:
+    name: iPhone app (unsigned) and Swift package
+    needs: check
+    # REGISTER: Apple silicon by default; Intel (2026-11-30, when Apple silicon was full) can be picked in Run workflow.
+    runs-on: ${{ github.event.inputs.mac || 'macos-15' }}
+    timeout-minutes: 80
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && github.sha || env.TAG }}
+      - name: Swift package TetherCore builds at this tag
+        working-directory: ios/TetherCore
+        run: swift build -c release
+      # An app linked against an older iOS SDK keeps that SDK's look on newer systems (iOS 18's on iOS 26 and 27),
+      # whatever its deployment target. The IPA is built with the newest Xcode the runner has: the same file still
+      # installs on iOS 16 and later, and each iOS version shows its own look.
+      - name: Newest Xcode
+        run: |
+          x=$(ls -d /Applications/Xcode_*.app | grep -v -i beta | sort -V | tail -1)
+          echo "DEVELOPER_DIR=$x/Contents/Developer" >> "$GITHUB_ENV"
+      - name: XcodeGen
+        run: brew install xcodegen && cd ios && xcodegen generate --quiet
+      - name: iPhone app (Release, unsigned)
+        working-directory: ios
+        run: >
+          xcodebuild -project Tether.xcodeproj -scheme Tether -configuration Release
+          -destination 'generic/platform=iOS' -derivedDataPath build-release -skipMacroValidation
+          CODE_SIGNING_ALLOWED=NO build -quiet
+      - name: Package the IPA
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          app=$(find ios/build-release/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' | head -1)
+          /usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' -c 'Print CFBundleVersion' -c 'Print DTSDKName' "$app/Info.plist"
+          sdk=$(/usr/libexec/PlistBuddy -c 'Print DTPlatformVersion' "$app/Info.plist")
+          [ "${sdk%%.*}" -ge 26 ] || { echo "Built with the iOS $sdk SDK: iOS 26 and 27 would show the old look"; exit 1; }
+          mkdir -p work/Payload dist
+          cp -R "$app" work/Payload/
+          (cd work && zip -qry "../dist/REGISTER-iPhone-$VERSION-unsigned.ipa" Payload)
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ios
+          path: dist/
+          if-no-files-found: error
+
+  release:
+    name: GitHub Release
+    needs: [check, android, apple]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      TAG: ${{ needs.check.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && github.sha || env.TAG }}
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+      - name: AltStore / SideStore source (stable address releases/latest/download/altstore.json)
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          sudo apt-get install -y zsh >/dev/null
+          zsh tools/release.sh --notes "$VERSION" > "$RUNNER_TEMP/ipa-notes.txt"
+          ipa=$(ls dist/*.ipa)
+          python3 tools/altstore-source.py make --ipa "$ipa" --version "$VERSION" --date "$(date -u +%Y-%m-%d)" \
+            --notes-file "$RUNNER_TEMP/ipa-notes.txt" \
+            --download-url "https://github.com/${{ github.repository }}/releases/download/$TAG/$(basename "$ipa")" \
+            --out dist/altstore.json
+          python3 tools/altstore-source.py validate dist/altstore.json
+      - name: Checksums
+        working-directory: dist
+        run: sha256sum -- * > SHA256SUMS && cat SHA256SUMS
+      - uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: |
+            dist/*.apk
+            dist/*.ipa
+      - name: Release notes
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          sudo apt-get install -y zsh >/dev/null
+          {
+            if ls dist/*-debug-signed.apk >/dev/null 2>&1; then
+              echo "> **The APKs of this release are signed with a throw-away debug key**, not the project's release"
+              echo "> key (the repository has no signing secrets): each update needs an uninstall first."
+              echo
+            fi
+            echo "## What changed"
+            zsh tools/release.sh --notes "$VERSION"
+            echo
+            echo "## Downloads: which one do I need?"
+            echo
+            echo "| File | Install it on |"
+            echo "| --- | --- |"
+            echo "| \`REGISTER-Android-$VERSION*.apk\` | **The Android phone with the SIM cards** (Android 10+). Everyone needs this one. |"
+            echo "| \`REGISTER-iPhone-$VERSION-unsigned.ipa\` | **Your iPhone or iPad** (iOS 16+). Sign and install it with Feather, Sideloadly, AltStore or SideStore. |"
+            echo "| \`REGISTER-Client-$VERSION*.apk\` | **A second Android phone** used instead of an iPhone (only if you have no iPhone). |"
+            echo
+            echo "- **AltStore / SideStore source** (add it once, then install and update from the app):"
+            echo "  \`https://github.com/${{ github.repository }}/releases/latest/download/altstore.json\`"
+            echo "- A free Apple ID signs the iPhone app for 7 days; refresh it before then (your data and pairing are kept)."
+            echo
+            echo "## Verify"
+            echo
+            echo "\`sha256sum -c SHA256SUMS\` and \`gh attestation verify <file> --repo ${{ github.repository }}\`."
+          } > notes.md
+          cat notes.md
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.check.outputs.version }}
+          PRERELEASE: ${{ needs.check.outputs.prerelease }}
+        run: |
+          flags=""
+          [ "$PRERELEASE" = true ] && flags="--prerelease"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+            gh release edit "$TAG" --notes-file notes.md
+          else
+            gh release create "$TAG" dist/* --title "REGISTER $VERSION" --notes-file notes.md --target "$GITHUB_SHA" $flags
+          fi

@@ -45,9 +45,6 @@ jobs:
             sleep 25; xcrun simctl io "$dev" screenshot "out/$n.png"; }
           shot warmup -TetherDemoRecents
           shot card -TetherDemoRecents -TetherDemoCard
-          pid=$(xcrun simctl spawn "$dev" launchctl list | grep "$id" | awk '{print $1}'); echo "card pid $pid"
-          sample "$pid" 3 -file out/card-sample.txt || true
-          sleep 25; xcrun simctl io "$dev" screenshot out/card2.png
           shot call -TetherDemoCall
           sleep 20; xcrun simctl io "$dev" screenshot out/call2.png
           xcrun simctl spawn "$dev" log show --last 3m --style compact --predicate 'process == "Tether" AND eventMessage CONTAINS "["' | grep -E "demo|calls|CallKit" | tail -60 > out/call-log.txt || true

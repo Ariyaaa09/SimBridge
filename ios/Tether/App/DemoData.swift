@@ -144,10 +144,12 @@ extension AppModel {
                 callScreen?.state = "ended"; callScreen?.incoming = false; callScreen?.connectedAt = nil; callScreen?.endTone = tone
             }
             showCallScreen = !args.contains("-TetherDemoBanner")
+            let demoCall = callScreen
             if showCallScreen {   // a slow Simulator: as a real call does, once the app is up
                 showCallScreen = false
                 DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
                     NSLog("[demo] call set: %d", self.callScreen != nil ? 1 : 0)
+                    self.callScreen = demoCall   // the Simulator, with no Bluetooth or CallKit, cleared it at launch
                     self.showCallScreen = true
                     DispatchQueue.main.asyncAfter(deadline: .now() + 10) { NSLog("[demo] call %d shown %d", self.callScreen != nil ? 1 : 0, self.showCallScreen ? 1 : 0) }
                 }

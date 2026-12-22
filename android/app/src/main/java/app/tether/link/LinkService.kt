@@ -21,6 +21,7 @@ import android.util.Log
 import app.tether.R
 import app.tether.TetherApp
 import app.tether.adb.Adb
+import app.tether.core.WakeBeacon
 import app.tether.telecom.TestConnectionService
 import app.tether.ui.MainActivity
 import org.json.JSONObject
@@ -39,7 +40,7 @@ class LinkService : Service() {
         running = this
         app.hub.startBackground()
         app.hub.addListener(uiListener)
-        ble = BlePeripheral(this, { app.tether.core.WakeBeacon.uuid(app.keys.staticPublic) }) { t -> app.hub.onTransport(t) }
+        ble = BlePeripheral(this, { WakeBeacon.uuid(app.keys.staticPublic) }) { t -> app.hub.onTransport(t) }
         startBle()
         registerReceiver(btReceiver, IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED))
         LinkLog.init(this)

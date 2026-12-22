@@ -6,7 +6,7 @@ on:
     paths: ["ios/**", ".github/workflows/screens.yml"]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write   # the pictures go to the "screens" branch
 concurrency:
   group: screens
   cancel-in-progress: true
@@ -55,3 +55,9 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: screens, path: out }
+      - name: Pictures to the screens branch
+        if: always()
+        run: |
+          cd out && git init -q -b screens && git add -A
+          git -c user.name=ci -c user.email=ci@localhost commit -qm "Screens of $GITHUB_SHA"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" screens

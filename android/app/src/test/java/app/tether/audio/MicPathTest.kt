@@ -140,4 +140,17 @@ class MicPathTest {
         assertEquals("full", LocalMutes.silent(LocalMutes.Plan.NONE, ok = false, redirected = true))
         assertEquals("earpiece", LocalMutes.silent(LocalMutes.Plan.NONE, ok = true))
     }
+
+    @Test fun aPhoneWithABlindUplinkKeepsItsMicOut() {
+        assertTrue(MicPath.trustBlind("Xiaomi", "taoyao"))
+        assertFalse(MicPath.trustBlind("Xiaomi", "alioth"))
+        val seen = mapOf(Redirect.CALL_REDIRECT to Verdict.UNVERIFIED)
+        assertNull(MicPath.choose(34, Setting.AUTO, Mode.IN_CALL, "intercept", false, seen))
+        assertEquals(Redirect.CALL_REDIRECT, MicPath.choose(34, Setting.AUTO, Mode.IN_CALL, "intercept", false, seen, trustBlind = true))
+        assertNull("a mode that broke the call stays out",
+            MicPath.choose(34, Setting.AUTO, Mode.IN_CALL, "intercept", false, mapOf(Redirect.CALL_REDIRECT to Verdict.BREAKS_UPLINK), trustBlind = true))
+        assertFalse(MicPath.wantSpeechCheck(null, trustBlind = true))
+        val p = LocalMutes.manualPlan(CallAudio.Silence.QUALCOMM, LocalMutes.Memory.UNVERIFIED, "intercept", trustBlind = true)
+        assertTrue(p.telecomMic && !p.check)
+    }
 }

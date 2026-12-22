@@ -880,14 +880,14 @@ object HelperMain {
             }
             val next = when (mic) {
                 MicPath.Setting.OPEN -> LocalMutes.Plan.NONE
-                MicPath.Setting.MUTE -> if (legacyNoMute) LocalMutes.Plan.NONE else LocalMutes.manualPlan(CallAudio.silence, muteMemory, inject?.name, CallAudio.codecMic)
+                MicPath.Setting.MUTE -> if (legacyNoMute) LocalMutes.Plan.NONE else LocalMutes.manualPlan(CallAudio.silence, muteMemory, inject?.name, CallAudio.codecMic, CallAudio.trustBlind)
                 MicPath.Setting.AUTO -> {
                     val callMode = CallAudio.audioMode()
                     val r = MicPath.choose(android.os.Build.VERSION.SDK_INT, mic, callMode, inject?.name, CallAudio.screeningSupported(), redirectMemory,
-                        samsung = CallAudio.hasSamsungCallMute)
+                        samsung = CallAudio.hasSamsungCallMute, trustBlind = CallAudio.trustBlind)
                     if (r != null) { startRedirect(rate, r); fallbackPending = true; LocalMutes.Plan.NONE }
                     else {
-                        val p = LocalMutes.autoPlan(CallAudio.silence, muteMemory, injecting = inject != null, inject = inject?.name, codecMic = CallAudio.codecMic)
+                        val p = LocalMutes.autoPlan(CallAudio.silence, muteMemory, injecting = inject != null, inject = inject?.name, codecMic = CallAudio.codecMic, trustBlind = CallAudio.trustBlind)
                         autoNote = MicPath.noRedirectWhy(android.os.Build.VERSION.SDK_INT, inject?.name, callMode, redirectMemory, CallAudio.hasSamsungCallMute) + "; " + autoMuteNote(p)
                         p
                     }
@@ -914,7 +914,7 @@ object HelperMain {
             fallbackPending = false
             // This call showed VOICE_UPLINK blind: a check of the mute would only undo it, as it did the mode.
             val mem = if (g.blindUplink && muteMemory == null) LocalMutes.Memory.UNVERIFIED else muteMemory
-            val p = LocalMutes.autoPlan(CallAudio.silence, mem, injecting = inject != null, inject = inject?.name, codecMic = CallAudio.codecMic)
+            val p = LocalMutes.autoPlan(CallAudio.silence, mem, injecting = inject != null, inject = inject?.name, codecMic = CallAudio.codecMic, trustBlind = CallAudio.trustBlind)
             val errs = JSONArray()
             if (p.vendorMic) CallAudio.vendorMicMute(true, errs)?.let { localNote = CallAudio.mergeLocal(localNote, it) }
             plan = p
@@ -932,7 +932,7 @@ object HelperMain {
          */
         private fun startRedirect(rate: Int, r: MicPath.Redirect) {
             val callMode = CallAudio.audioMode()
-            val g = RedirectGuard(r, waitDownlink = !testLine, speechCheck = MicPath.wantSpeechCheck(redirectMemory[r]))
+            val g = RedirectGuard(r, waitDownlink = !testLine, speechCheck = MicPath.wantSpeechCheck(redirectMemory[r], CallAudio.trustBlind))
             guard = g
             val gen = ++redirectGen
             val call = callGen

@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.0.1 — 2026-12-22
+
+- Android: on the Xiaomi 12 Lite the phone's own microphone stays out of bridged calls (its uplink cannot be checked,
+  so the mute used to be undone after a few seconds).
+
 ## 2.0.0 — 2026-12-22
 
 - SimBridge, a personal build on REGISTER 1.3.7 (MIT).

@@ -100,8 +100,11 @@ object LocalMutes {
      * interception API, and 1.2.6–1.3.0 muted its mic through Samsung's tx key anyway); the phone's own mic is all the
      * call has then.
      */
-    fun autoPlan(silence: CallAudio.Silence, memory: Memory?, injecting: Boolean = true, inject: String? = null, codecMic: Boolean = false): Plan = when {
+    fun autoPlan(silence: CallAudio.Silence, memory: Memory?, injecting: Boolean = true, inject: String? = null, codecMic: Boolean = false,
+                 trustBlind: Boolean = false): Plan = when {
         !injecting || memory == Memory.BREAKS_UPLINK -> Plan.NONE
+        // See [MicPath.trustBlind]: no check can answer here.
+        trustBlind && telecomKeepsInCallMusic(silence, inject) -> Plan(vendorMic = false, telecomMic = true, check = false)
         keys(silence, codecMic) ->
             if (memory == Memory.UNVERIFIED && !silence.blindSafe && !codecMic) Plan.NONE
             else Plan(vendorMic = true, telecomMic = false, check = memory == null)
@@ -122,7 +125,10 @@ object LocalMutes {
         silence == CallAudio.Silence.SAMSUNG_QUALCOMM && telecomKeepsInCallMusic(silence, inject)
 
     /** The user's "mute" setting: as [plan], checked until this phone gave an answer that holds for this mute. */
-    fun manualPlan(silence: CallAudio.Silence, memory: Memory?, inject: String? = null, codecMic: Boolean = false): Plan {
+    fun manualPlan(silence: CallAudio.Silence, memory: Memory?, inject: String? = null, codecMic: Boolean = false,
+                   trustBlind: Boolean = false): Plan {
+        // Asked for by the user on a phone no check can answer for ([MicPath.trustBlind]): their ears decide.
+        if (trustBlind && inject != null) return Plan(vendorMic = false, telecomMic = true, check = false)
         val p = plan(silence, memory != Memory.BREAKS_UPLINK, check = true, inject = inject, codecMic = codecMic)
         if (!p.micMuted) return Plan.NONE
         return p.copy(check = memory == null || (memory == Memory.UNVERIFIED && !keepWhenBlind(p, silence, codecMic)))

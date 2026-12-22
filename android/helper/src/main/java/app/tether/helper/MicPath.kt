@@ -125,13 +125,16 @@ object MicPath {
      * reports, 2026-11-25). Modes that passed a check stay usable.
      */
     fun choose(sdk: Int, setting: Setting, callMode: Int, inject: String?, screeningSupported: Boolean,
-               memory: Map<Redirect, Verdict>, samsung: Boolean = false): Redirect? {
+               memory: Map<Redirect, Verdict>, samsung: Boolean = false, trustBlind: Boolean = false): Redirect? {
         // Never on Samsung: on the A54 the downlink went silent in the mode, on a Galaxy A73 the phone's call audio stayed
         // broken until a reboot after it (issue #13). Samsung's Exynos phones use the vendor's mic key instead.
         if (setting != Setting.AUTO || inject != "intercept" || samsung) return null
         val ladder = Redirect.ladder(callMode, screeningSupported)
-        val blind = blindUplink(callMode, memory)
-        return ladder.firstOrNull { sdk >= it.minSdk && memory[it]?.usable != false && !(blind && memory[it] == null) }
+        val blind = !trustBlind && blindUplink(callMode, memory)
+        return ladder.firstOrNull {
+            sdk >= it.minSdk && !(blind && memory[it] == null) &&
+                (memory[it]?.usable != false || trustBlind && memory[it] == Verdict.UNVERIFIED)
+        }
     }
 
     /** A mode of [callMode]'s ladder could not be checked on this phone: its uplink is not visible to a check. */
@@ -139,7 +142,15 @@ object MicPath {
         Redirect.ladder(callMode, true).any { memory[it] == Verdict.UNVERIFIED }
 
     /** Watch the uplink with speech (an [UplinkCheck]) only while the mode is untested on this phone. */
-    fun wantSpeechCheck(v: Verdict?): Boolean = v == null
+    fun wantSpeechCheck(v: Verdict?, trustBlind: Boolean = false): Boolean = v == null && !trustBlind
+
+    /**
+     * Phones whose VOICE_UPLINK is known to stay near silent although the injected voice does reach the far end: a check
+     * there only ever undoes the mode or the mute and opens the phone's microphone again. The Xiaomi 12 Lite (taoyao,
+     * Snapdragon 778G) was measured by EZcall. The mode or mute is then used unchecked; the user's "On" is the way back.
+     */
+    fun trustBlind(manufacturer: String?, device: String?): Boolean =
+        manufacturer.equals("xiaomi", ignoreCase = true) && device.equals("taoyao", ignoreCase = true)
 
     /** The layers of [Setting.AUTO], best first; `wire` as INFO `mic.layer`. */
     enum class Layer(val wire: String) { REDIRECT("redirect"), VENDOR_MUTE("vendor-mute"), ANDROID_MUTE("android-mute"), OPEN("open") }

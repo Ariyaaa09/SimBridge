@@ -649,6 +649,9 @@ object CallAudio {
     }
 
     /** Samsung phones have vendor parameters that mute their own earpiece and microphone during a call. */
+    /** See [MicPath.trustBlind]. */
+    val trustBlind: Boolean by lazy { MicPath.trustBlind(Build.MANUFACTURER, Build.DEVICE) }
+
     val hasSamsungCallMute: Boolean get() = Build.MANUFACTURER.equals("samsung", ignoreCase = true)
 
     /**

@@ -42,17 +42,18 @@ jobs:
           shot() { n=$1; shift
             xcrun simctl terminate "$dev" "$id" 2>/dev/null || true
             xcrun simctl launch "$dev" "$id" -TetherDemo -TetherDemoQuiet -TetherDemoLinked "$@" -AppleLanguages '(en)' -AppleLocale en_US
-            sleep 18; xcrun simctl io "$dev" screenshot "out/$n.png"; }
+            sleep 25; xcrun simctl io "$dev" screenshot "out/$n.png"; }
           shot warmup -TetherDemoRecents
           shot calls -TetherDemoRecents
           shot contacts -TetherDemoContacts
-          shot keypad -TetherDemoKeypad 0123456789
-          shot messages -TetherDemoMessages
-          shot thread -TetherDemoThread
-          shot typing -TetherDemoThread -TetherDemoFocus
           shot card -TetherDemoCard
+          pid=$(xcrun simctl spawn "$dev" launchctl list | grep "$id" | awk '{print $1}'); echo "card pid $pid"
+          sample "$pid" 3 -file out/card-sample.txt || true
+          sleep 25; xcrun simctl io "$dev" screenshot out/card2.png
           shot call -TetherDemoCall
-          shot settings -TetherDemoPhoneTools
+          sleep 20; xcrun simctl io "$dev" screenshot out/call2.png
+          shot thread -TetherDemoThread
+          sleep 20; xcrun simctl io "$dev" screenshot out/thread2.png
           find ~/Library/Logs/DiagnosticReports -name 'Tether*' -exec cp {} out/ \; 2>/dev/null || true
       - uses: actions/upload-artifact@v7
         if: always()

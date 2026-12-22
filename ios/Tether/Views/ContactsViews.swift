@@ -130,6 +130,7 @@ private struct LetterIndex: View {
 
 /// A favourite: tap to call (its first number, on the SIM Link › SIM for calls picks), ⓘ for the contact.
 struct FavouriteRow: View {
+    @State private var showing = false
     @Environment(\.appModel) private var model
     let contact: Contact
 
@@ -137,10 +138,10 @@ struct FavouriteRow: View {
 
     @ViewBuilder private var bodyContent: some View {
         HStack(spacing: 12) {
-            HStack(spacing: 12) {
-                Avatar(name: contact.name, photo: contact.photo, size: 36)
+            HStack(spacing: 15) {
+                Avatar(name: contact.name, photo: contact.photo, size: 41)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(contact.name)
+                    Text(contact.name).fontWeight(.semibold)
                     if let p = contact.phones.first {
                         Text(LocalizedStringKey(p.type.capitalized)).font(.v(.caption)).foregroundStyle(.secondary)
                     }
@@ -151,10 +152,13 @@ struct FavouriteRow: View {
             .onTapGesture {
                 if let p = contact.phones.first { model.call(p.n, rememberedFor: p.n) }
             }
-            NavigationLink { ContactDetailView(contact: contact) } label: { Image(systemName: "info.circle") }
+            Button { showing = true } label: { Image(systemName: "info.circle").font(.system(size: 21)).foregroundStyle(Color.accentColor) }
                 .buttonStyle(.borderless).fixedSize()
                 .accessibilityIdentifier("favourite.info.\(contact.id)")
         }
+        .padding(.vertical, 6)
+        .alignmentGuide(.listRowSeparatorLeading) { _ in 56 }
+        .navigationDestination(isPresented: $showing) { ContactDetailView(contact: contact) }
         .swipeActions {
             Button { model.setStarred(contact.id, false) } label: { Label("Remove", systemImage: "star.slash") }.tint(.orange)
         }

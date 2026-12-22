@@ -32,7 +32,10 @@ struct RecentsView: View {
         NavigationStack {
             List(selection: editMode.isEditing ? $selected : nil) {
                 // One plain list, newest first, as in Phone; calls in a row from one number are one line with a count.
-                ForEach(days.flatMap(\.rows)) { g in row(g).tag(g.id) }
+                let rows = days.flatMap(\.rows)
+                ForEach(rows) { g in
+                    row(g).tag(g.id).listRowSeparator(g.id == rows.first?.id ? .hidden : .automatic, edges: .top)
+                }
             }
             .environment(\.editMode, $editMode)
             .listStyle(.plain)
@@ -138,7 +141,6 @@ struct RecentsView: View {
                     }
                 }
                 .alignmentGuide(.listRowSeparatorLeading) { _ in 51 }
-                .listRowSeparator(.hidden, edges: .top)
                 .contentShape(Rectangle())
                 // In Select mode a tap selects the line (the List's own selection) instead of opening the caller.
                 .gesture(TapGesture().onEnded { info = InfoTarget(id: e.id, number: e.num) }, including: editMode.isEditing ? .subviews : .all)

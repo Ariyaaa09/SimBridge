@@ -309,7 +309,6 @@ struct ConversationRow: View {
         .padding(.vertical, 2)
         .listRowInsets(EdgeInsets(top: 6, leading: 8, bottom: 6, trailing: 14))
         .alignmentGuide(.listRowSeparatorLeading) { _ in 71 }
-        .listRowSeparator(.hidden, edges: .top)
     }
 }
 

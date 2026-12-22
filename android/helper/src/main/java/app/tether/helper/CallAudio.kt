@@ -648,10 +648,10 @@ object CallAudio {
         return sqrt(maxOf(0.0, s1 * s1 + s2 * s2 - k * s1 * s2)) / n
     }
 
-    /** Samsung phones have vendor parameters that mute their own earpiece and microphone during a call. */
     /** See [MicPath.trustBlind]. */
     val trustBlind: Boolean by lazy { MicPath.trustBlind(Build.MANUFACTURER, Build.DEVICE) }
 
+    /** Samsung phones have vendor parameters that mute their own earpiece and microphone during a call. */
     val hasSamsungCallMute: Boolean get() = Build.MANUFACTURER.equals("samsung", ignoreCase = true)
 
     /**

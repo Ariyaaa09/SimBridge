@@ -100,7 +100,7 @@
 "Message too long" = "Message too long";
 "Will send when the Android phone is back in reach" = "Will send when the Android phone is back in reach";
 "Tether keeps the link in the background and when the screen is locked. Swiping Tether away in the app switcher stops it until you open it again: iOS does not relaunch a force-quit app for Bluetooth." = "SimBridge keeps the link in the background and when the screen is locked. Swiping SimBridge away in the app switcher stops it until you open it again: iOS does not relaunch a force-quit app for Bluetooth.";
-"Text Message · SMS" = "Text Message · SMS";
+"Text Message • SMS" = "Text Message · SMS";
 "Not Delivered" = "Not Delivered";
 "Sending…" = "Sending…";
 "Sent as Text Message" = "Sent as Text Message";

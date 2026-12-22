@@ -102,7 +102,7 @@
 "Message too long" = "پیام خیلی طولانی است";
 "Will send when the Android phone is back in reach" = "وقتی گوشی اندروید در دسترس باشد ارسال می‌شود";
 "Tether keeps the link in the background and when the screen is locked. Swiping Tether away in the app switcher stops it until you open it again: iOS does not relaunch a force-quit app for Bluetooth." = "‏SimBridge در پس‌زمینه و با صفحهٔ قفل هم وصل می‌ماند. اگر آن را از لیست برنامه‌ها ببندید، تا باز کردن دوباره قطع می‌شود.";
-"Text Message · SMS" = "پیامک";
+"Text Message • SMS" = "پیامک";
 "Not Delivered" = "تحویل نشد";
 "Sending…" = "در حال ارسال…";
 "Sent as Text Message" = "به‌صورت پیامک ارسال شد";
@@ -473,3 +473,4 @@
 "Add Number" = "افزودن شماره";
 "Details" = "جزئیات";
 "More" = "بیشتر";
+"Search" = "جستجو";

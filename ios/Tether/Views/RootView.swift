@@ -261,7 +261,7 @@ struct SimStatus: View {
 
     var body: some View {
         HStack(spacing: 3) {
-            if showName { Text(sim.name.uppercased()).font(.v(.caption2)).lineLimit(1) }
+            if showName || !sim.carrier.isEmpty { Text(verbatim: sim.carrier.isEmpty ? sim.name.uppercased() : sim.carrier).font(.v(.caption2)).lineLimit(1) }
             if sim.hasService {
                 SignalBars(level: sim.signal)
                 if let n = sim.net { Text(n).font(.v(.caption2).weight(.semibold)) }

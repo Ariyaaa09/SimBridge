@@ -9,6 +9,7 @@ struct RecentsView: View {
     @State private var search = ""
     @State private var blocking: String?
     @State private var clearing = false
+    @State private var searching = false
     @State private var info: InfoTarget?
 
     private struct InfoTarget: Identifiable { let id: Int64; let number: String }
@@ -47,7 +48,7 @@ struct RecentsView: View {
             // Seen only while the user can see it: a call missed in the background keeps its badge.
             .onChangeCompat(of: model.data.recents.first?.id) { _ in if Router.shared.tab == .recents && model.appActive { model.markRecentsSeen() } }
             .onChangeCompat(of: model.appActive) { on in if on && Router.shared.tab == .recents { model.markRecentsSeen() } }
-            .searchable(text: $search, prompt: Text("Search name or number"))
+            .searchOnDemand($search, shown: $searching, prompt: "Search name or number")
             .overlay {
                 if !search.isEmpty && entries.isEmpty { EmptyStateView(searchText: search) }
             }
@@ -84,6 +85,7 @@ struct RecentsView: View {
                             Button(role: .destructive) { clearing = true } label: { Label("Clear All Recents", systemImage: "trash") }
                                 .disabled(!model.linkState.isConnected)
                         } label: { Text("Edit") }
+                        .tint(.primary)
                         .disabled(model.data.recents.isEmpty)
                         .accessibilityIdentifier("recents.edit")
                     }
@@ -93,11 +95,13 @@ struct RecentsView: View {
                         Button { withAnimation { editMode = .inactive; selected = [] } } label: { Text("Done").fontWeight(.semibold) }
                     } else {
                         Menu {
+                            Button { searching = true } label: { Label("Search", systemImage: "magnifyingglass") }
                             Picker("Filter", selection: $missedOnly) {
                                 Label("All", systemImage: "phone").tag(false)
                                 Label("Missed", systemImage: "phone.arrow.down.left").tag(true)
                             }
                         } label: { Image(systemName: "line.3.horizontal.decrease").accessibilityLabel(Text("Filter")) }
+                        .tint(.primary)
                         .accessibilityIdentifier("recents.filter")
                     }
                 }
@@ -134,6 +138,7 @@ struct RecentsView: View {
                     }
                 }
                 .alignmentGuide(.listRowSeparatorLeading) { _ in 51 }
+                .listRowSeparator(.hidden, edges: .top)
                 .contentShape(Rectangle())
                 // In Select mode a tap selects the line (the List's own selection) instead of opening the caller.
                 .gesture(TapGesture().onEnded { info = InfoTarget(id: e.id, number: e.num) }, including: editMode.isEditing ? .subviews : .all)
@@ -312,7 +317,8 @@ struct KeypadView: View {
                 .disabled(!model.linkState.isConnected)
                 .accessibilityIdentifier("keypad.call")
                 Button { if !number.isEmpty { number.removeLast() } } label: {
-                    Image(systemName: "delete.left.fill").font(.system(size: 26)).foregroundStyle(Color(.systemGray))
+                    Image(systemName: "delete.left.fill").font(.system(size: 27)).symbolRenderingMode(.palette)
+                        .foregroundStyle(Color.primary, Color(.systemGray5))
                         .frame(width: side, height: side).accessibilityLabel(Text("Delete"))
                 }
                 // Held: clears the whole number, as in the Phone app.

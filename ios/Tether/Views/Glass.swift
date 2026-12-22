@@ -19,6 +19,11 @@ extension View {
         if #available(iOS 17, *) { navigationLinkIndicatorVisibility(.hidden) } else { self }
     }
 
+    /// A search field that is there only once asked for (Search in the list's menu); Cancel puts it away.
+    func searchOnDemand(_ text: Binding<String>, shown: Binding<Bool>, prompt: LocalizedStringKey) -> some View {
+        modifier(SearchOnDemand(text: text, shown: shown, prompt: prompt))
+    }
+
     @ViewBuilder func tightSections() -> some View {
         if #available(iOS 17, *) { listSectionSpacing(8) } else { self }
     }
@@ -69,6 +74,23 @@ struct CardAvatar: View {
             .foregroundStyle(.white.opacity(0.92))
             .frame(width: 200, height: 200)
             .glass(in: Circle(), fallback: .white.opacity(0.08))
+        }
+    }
+}
+
+private struct SearchOnDemand: ViewModifier {
+    @Binding var text: String
+    @Binding var shown: Bool
+    let prompt: LocalizedStringKey
+
+    func body(content: Content) -> some View {
+        if #available(iOS 17, *) {
+            if shown {
+                content.searchable(text: $text, isPresented: $shown, placement: .navigationBarDrawer(displayMode: .always), prompt: Text(prompt))
+                    .onDisappear { text = "" }
+            } else { content }
+        } else {
+            content.searchable(text: $text, prompt: Text(prompt))
         }
     }
 }

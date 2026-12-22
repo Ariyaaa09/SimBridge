@@ -180,6 +180,7 @@ struct MessagesView: View {
                             Button { model.markAllRead() } label: { Label("Read All", systemImage: "envelope.open") }
                                 .disabled(model.unreadTotal == 0)
                         } label: { Text("Edit") }
+                        .tint(.primary)
                         .accessibilityIdentifier("messages.edit")
                         }
                     }
@@ -196,12 +197,14 @@ struct MessagesView: View {
                             }
                             Button { showStarred = true } label: { Label("Starred", systemImage: "star") }
                         } label: { Image(systemName: "line.3.horizontal.decrease").accessibilityLabel(Text("Filter")) }
+                        .tint(.primary)
                         .accessibilityIdentifier("messages.filter")
                     }
                 }
                 ToolbarItem(placement: .navigationBarTrailing) {
                     if !selecting {
                         Button { hideKeyboard(); composing = true } label: { Image(systemName: "square.and.pencil") }
+                            .tint(.primary)
                             .disabled(!model.linkState.isConnected)
                             .accessibilityIdentifier("messages.compose")
                     }
@@ -299,13 +302,14 @@ struct ConversationRow: View {
                     .frame(maxWidth: .infinity, minHeight: 38, alignment: .topLeading)
                     .environment(\.layoutDirection, TextSide.rightToLeft(preview) ? .rightToLeft : .leftToRight)
                 if let sim = model.simName(conversation.last.sub) {
-                    Label(sim, systemImage: "simcard").font(.v(.caption2)).foregroundStyle(.secondary).labelStyle(.titleAndIcon)
+                    HStack(spacing: 4) { Image(systemName: "simcard"); Text(sim) }.font(.v(.caption2)).foregroundStyle(.secondary)
                 }
             }
         }
         .padding(.vertical, 2)
         .listRowInsets(EdgeInsets(top: 6, leading: 8, bottom: 6, trailing: 14))
         .alignmentGuide(.listRowSeparatorLeading) { _ in 71 }
+        .listRowSeparator(.hidden, edges: .top)
     }
 }
 
@@ -450,7 +454,7 @@ struct ThreadView: View {
                             .modifier(SelectableRow(id: r.message.id, selecting: selecting, picked: picked.contains(r.message.id), label: r.message.body) {
                                 picked.formSymmetricDifference([r.message.id])
                             })
-                            .padding(.bottom, r.tail ? 8 : 2)
+                            .padding(.bottom, r.tail ? 14 : 5)
                             .id(r.message.id)
                         if let st = r.status {
                             Text(st).font(.v(.caption2).weight(r.failed ? .semibold : .regular))
@@ -463,7 +467,7 @@ struct ThreadView: View {
                     // scrolling to the last bubble left that line, and after a send the newest text, under the composer.
                     Color.clear.frame(height: 1).id(ThreadView.endID)
                 }
-                .padding(.horizontal, 12).padding(.vertical, 8)
+                .padding(.horizontal, 14).padding(.vertical, 8)
             }
             .accessibilityIdentifier("thread.transcript")
             .bottomAnchoredCompat(proxy, last: reacted.messages.isEmpty ? nil : ThreadView.endID)
@@ -554,6 +558,7 @@ struct ThreadView: View {
                         }
                         Button(role: .destructive) { confirmDelete = true } label: { Label("Delete Conversation", systemImage: "trash") }
                     } label: { Image(systemName: "ellipsis") }
+                    .tint(.primary)
                     .disabled(!model.linkState.isConnected || address.isEmpty)
                     .accessibilityIdentifier("thread.menu")
                 }
@@ -632,6 +637,7 @@ struct ThreadView: View {
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("thread.title")
         .frame(height: 36, alignment: .bottom)
+        .offset(y: -10)
         .frame(maxWidth: .infinity)
     }
 
@@ -681,17 +687,15 @@ struct BubbleShape: Shape {
     var tail: Bool
 
     func path(in rect: CGRect) -> Path {
-        let r: CGFloat = min(18, rect.height / 2)
+        let r: CGFloat = min(20, rect.height / 2)
         var p = Path(roundedRect: rect, cornerRadius: r, style: .continuous)
         if tail {
             // Drawn for the trailing (outgoing) side, then mirrored for incoming bubbles.
             var t = Path()
             let x = rect.maxX, y = rect.maxY
-            t.move(to: CGPoint(x: x - r, y: y))
-            t.addLine(to: CGPoint(x: x - 4, y: y))
-            t.addQuadCurve(to: CGPoint(x: x + 6, y: y), control: CGPoint(x: x + 1, y: y + 0.5))
-            t.addQuadCurve(to: CGPoint(x: x, y: y - 9), control: CGPoint(x: x + 0.5, y: y - 2))
-            t.addLine(to: CGPoint(x: x, y: y - r))
+            t.move(to: CGPoint(x: x - 24, y: y - 2))
+            t.addQuadCurve(to: CGPoint(x: x - 8, y: y + 7), control: CGPoint(x: x - 16, y: y + 1))
+            t.addQuadCurve(to: CGPoint(x: x - 5, y: y - 7), control: CGPoint(x: x - 13, y: y))
             t.closeSubpath()
             if !mine {
                 t = t.applying(CGAffineTransform(translationX: rect.minX + rect.maxX, y: 0).scaledBy(x: -1, y: 1))
@@ -1136,7 +1140,7 @@ struct ComposeView: View {
             .padding(.bottom, 1)
             .accessibilityLabel(Text("Stickers"))
             HStack(alignment: .bottom, spacing: 4) {
-                TextField("Text Message · SMS", text: $text, axis: .vertical)
+                TextField("Text Message • SMS", text: $text, axis: .vertical)
                     .lineLimit(1...6)
                     .focused($field, equals: .message)
                     .accessibilityIdentifier("compose.body")
@@ -1357,7 +1361,7 @@ struct ThreadComposer: View {
                     .presentationDetentsCompat()
             }
             HStack(alignment: .bottom, spacing: 4) {
-                TextField("Text Message · SMS", text: $text, axis: .vertical)
+                TextField("Text Message • SMS", text: $text, axis: .vertical)
                     .lineLimit(1...6)
                     .focused(focused)
                     .accessibilityIdentifier("thread.composer")

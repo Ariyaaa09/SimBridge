@@ -71,7 +71,7 @@ struct LinkView: View {
                         LabeledContent("Battery", value: "\(s.battery)%" + (s.charging ? " ⚡︎" : ""))
                         ForEach(s.sims) { sim in
                             LabeledContent {
-                                HStack(spacing: 6) { SimStatus(sim: sim, showName: false); Text(sim.carrier.uppercased()) }
+                                HStack(spacing: 6) { SimStatus(sim: sim, showName: false) }
                             } label: {
                                 Text("SIM \(sim.slot + 1) · \(sim.name.uppercased())")
                             }

@@ -7,6 +7,7 @@ struct ContactsView: View {
     @State private var search = ""
     @State private var adding = false
     @State private var importing = false
+    @State private var searching = false
 
     var body: some View { WithPerceptionTracking { bodyContent } }
 
@@ -49,17 +50,22 @@ struct ContactsView: View {
             .overlay {
                 if model.data.contacts.isEmpty { EmptyStateView("No contacts", systemImage: "person.crop.circle") }
             }
-            .searchable(text: $search, prompt: Text("Search contacts"))
+            .searchOnDemand($search, shown: $searching, prompt: "Search contacts")
             .scrollDismissesKeyboard(.immediately)
             .refreshable { model.requestSync() }
             .navigationTitle("Contacts")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItem(placement: .navigationBarLeading) {
+                    Button { searching = true } label: { Image(systemName: "magnifyingglass").accessibilityLabel(Text("Search")) }
+                        .tint(.primary)
+                }
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Menu {
                         Button { hideKeyboard(); adding = true } label: { Label("New contact", systemImage: "person.badge.plus") }
                         Button { hideKeyboard(); importing = true } label: { Label("Import from iPhone", systemImage: "square.and.arrow.down") }
                     } label: { Image(systemName: "plus").accessibilityLabel(Text("Add")) }
+                    .tint(.primary)
                     .disabled(!model.linkState.isConnected)
                     .accessibilityIdentifier("contacts.add")
                 }

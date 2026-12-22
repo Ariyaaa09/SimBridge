@@ -203,7 +203,7 @@ class Adb private constructor(private val ctx: Context) : AbsAdbConnectionManage
             return sb.toString()
         }
 
-        /** REGISTER: lets the app take the SMS app's notification away once a text is read on the iPhone. */
+        /** SimBridge: lets the app take the SMS app's notification away once a text is read on the iPhone. */
         fun allowNotices(ctx: Context): String = try {
             get(ctx).shell("cmd notification allow_listener ${ctx.packageName}/${SmsNoticeListener::class.java.name} 2>&1")
         } catch (t: Throwable) {

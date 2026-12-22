@@ -79,7 +79,7 @@ class PhoneMainScreenTest {
         return a
     }
 
-    // REGISTER keeps its own main screen (tested by hand); the original's setup steps and Home are not used.
+    // SimBridge keeps its own main screen (tested by hand); the original's setup steps and Home are not used.
 
     // ------------------------------------------------------------------ Pairing
 
@@ -212,9 +212,9 @@ class PhoneMainScreenTest {
 
         tap(help, s(R.string.link_log))
         var d = alert()!!
-        assertTrue("a header names the app: ${dialogTexts(d)}", dialogTexts(d).any { it.startsWith("REGISTER ") })
+        assertTrue("a header names the app: ${dialogTexts(d)}", dialogTexts(d).any { it.startsWith("SimBridge ") })
         d.getButton(AlertDialog.BUTTON_NEUTRAL).performClick(); Screens.idle()
-        assertTrue(app.getSystemService(ClipboardManager::class.java).primaryClip!!.getItemAt(0).text.startsWith("REGISTER "))
+        assertTrue(app.getSystemService(ClipboardManager::class.java).primaryClip!!.getItemAt(0).text.startsWith("SimBridge "))
         tap(help, s(R.string.link_log))
         d = alert()!!
         d.getButton(AlertDialog.BUTTON_POSITIVE).performClick(); Screens.idle()

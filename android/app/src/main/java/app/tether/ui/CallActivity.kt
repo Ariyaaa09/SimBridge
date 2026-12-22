@@ -42,7 +42,7 @@ class CallActivity : Activity() {
     private var started = false
     private val tick = Runnable { refresh() }
 
-    // REGISTER: the app's own language and look (UiPrefs), right to left in Persian.
+    // SimBridge: the app's own language and look (UiPrefs), right to left in Persian.
     override fun attachBaseContext(base: android.content.Context) { super.attachBaseContext(UiPrefs.wrap(base)) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -56,7 +56,7 @@ class CallActivity : Activity() {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setBackgroundColor(getColor(R.color.background))
             setPadding(dp(16), dp(24), dp(16), dp(24))
         }
-        // REGISTER: a round avatar above the name, as on the iPhone.
+        // SimBridge: a round avatar above the name, as on the iPhone.
         root.addView(android.widget.ImageView(this).apply {
             setImageResource(R.drawable.ic_person); setColorFilter(getColor(R.color.on_accent))
             setPadding(dp(20), dp(20), dp(20), dp(20))

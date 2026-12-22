@@ -41,7 +41,7 @@ class DialerActivity : Activity() {
     private lateinit var recents: LinearLayout
     private val main = Handler(Looper.getMainLooper())
 
-    // REGISTER: the app's own language and look (UiPrefs), right to left in Persian.
+    // SimBridge: the app's own language and look (UiPrefs), right to left in Persian.
     override fun attachBaseContext(base: android.content.Context) { super.attachBaseContext(UiPrefs.wrap(base)) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -49,7 +49,7 @@ class DialerActivity : Activity() {
         val rtl = UiPrefs.isFa(this)
         window.decorView.layoutDirection = if (rtl) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
         app = application as TetherApp
-        // REGISTER: laid out like the iPhone's keypad: a top bar, the number large in the middle, round keys with
+        // SimBridge: laid out like the iPhone's keypad: a top bar, the number large in the middle, round keys with
         // their letters, a round green Call, and the recent calls below in a card.
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(4), dp(20), dp(24)); gravity = Gravity.CENTER_HORIZONTAL

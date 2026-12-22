@@ -35,7 +35,7 @@ struct LinkView: View {
                                 Text(model.peerName).font(.v(.headline))
                                 Text(stateLine).font(.v(.subheadline)).foregroundStyle(.secondary)
                                 if model.linkState == .searching {
-                                    Text("Open REGISTER on the Android phone and check that Bluetooth is enabled on both devices.")
+                                    Text("Open SimBridge on the Android phone and check that Bluetooth is enabled on both devices.")
                                         .font(.v(.footnote))
                                         .foregroundStyle(.secondary)
                                 }
@@ -288,8 +288,8 @@ struct LinkView: View {
             }
             #endif
             }
-            .navigationTitle("Link")
-            // REGISTER: the keyboard (carrier codes, proxy address) goes away on a scroll or with Done.
+            .navigationTitle("Settings")
+            // SimBridge: the keyboard (carrier codes, proxy address) goes away on a scroll or with Done.
             .scrollDismissesKeyboard(.immediately)
             .toolbar {
                 ToolbarItemGroup(placement: .keyboard) {
@@ -474,7 +474,7 @@ private struct SetupGuideSection: View {
             step(2, title: "Show the pairing code",
                  detail: "In Tether on Android, tap Pair iPhone. The QR code is available for five minutes.")
             step(3, title: "Scan with this device",
-                 detail: "Keep both phones nearby. Scan it here, or point this iPhone's Camera at it and tap Open in REGISTER. You can also enter the code manually from the scanner.")
+                 detail: "Keep both phones nearby. Scan it here, or point this iPhone's Camera at it and tap Open in SimBridge. You can also enter the code manually from the scanner.")
         } header: {
             Text("Set up")
         } footer: {
@@ -523,7 +523,7 @@ struct DeveloperSection: View {
 }
 #endif
 
-/// REGISTER: the technical options, out of the way of everyday use.
+/// SimBridge: the technical options, out of the way of everyday use.
 struct AdvancedView: View {
     @Environment(\.appModel) private var model
     @State private var confirmReset = false
@@ -543,7 +543,7 @@ struct AdvancedView: View {
     }
 }
 
-/// REGISTER: the app's version, and its releases page for updates (opened in Safari; the app itself sends nothing).
+/// SimBridge: the app's version, and its releases page for updates (opened in Safari; the app itself sends nothing).
 struct AboutSection: View {
     static let releases = URL(string: "https://github.com/cy33r/REGISTER/releases")!
 
@@ -564,7 +564,7 @@ struct AboutSection: View {
                                                startPoint: .top, endPoint: .bottom),
                                 in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: "REGISTER").font(.v(.headline))
+                    Text(verbatim: "SimBridge").font(.v(.headline))
                     Text("Version \(version)").font(.v(.subheadline)).foregroundStyle(.secondary)
                 }
             }
@@ -670,9 +670,9 @@ struct LinkLogView: View {
     /// The log written to a .txt file in the temporary folder (replaced on every share).
     static func file(_ text: String) -> URL {
         let f = DateFormatter(); f.dateFormat = "yyyyMMdd-HHmmss"; f.locale = Locale(identifier: "en_US_POSIX")
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("REGISTER-link-log-\(f.string(from: Date())).txt")
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("SimBridge-link-log-\(f.string(from: Date())).txt")
         if let old = try? FileManager.default.contentsOfDirectory(at: FileManager.default.temporaryDirectory, includingPropertiesForKeys: nil) {
-            for o in old where o.lastPathComponent.hasPrefix("REGISTER-link-log-") { try? FileManager.default.removeItem(at: o) }
+            for o in old where o.lastPathComponent.hasPrefix("SimBridge-link-log-") { try? FileManager.default.removeItem(at: o) }
         }
         try? text.write(to: url, atomically: true, encoding: .utf8)
         return url
@@ -688,7 +688,7 @@ struct LinkLogView: View {
         }
         .navigationTitle("Link log")
         .toolbar {
-            // REGISTER: as a .txt file (a long text shared into Telegram and the like arrived as nothing).
+            // SimBridge: as a .txt file (a long text shared into Telegram and the like arrived as nothing).
             ToolbarItem(placement: .navigationBarTrailing) {
                 ShareLink(item: file, preview: SharePreview(file.lastPathComponent))
             }
@@ -750,7 +750,7 @@ struct ProblemReportView: View {
     private func build() async {
         let (text, created) = await ProblemReportBuilder.text(model: model)
         let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd-HHmm"
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("REGISTER problem report \(f.string(from: created)).txt")
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("SimBridge problem report \(f.string(from: created)).txt")
         try? text.write(to: url, atomically: true, encoding: .utf8)
         report = text
         file = url
@@ -798,7 +798,7 @@ struct BlockedListView: View {
 /// Calling numbers from other apps (tel: links, Shortcuts, the Phone app's Recents); docs/USAGE.md.
 struct PhoneLinksSection: View {
     @Environment(\.appModel) private var model
-    @AppStorage(CallController.phoneRecentsKey) private var inPhoneRecents = false   // REGISTER: off by default
+    @AppStorage(CallController.phoneRecentsKey) private var inPhoneRecents = false   // SimBridge: off by default
     @AppStorage(ContactsMirror.enabledKey) private var mirror = false
 
     var body: some View { WithPerceptionTracking { bodyContent } }
@@ -822,7 +822,7 @@ struct PhoneLinksSection: View {
         } header: {
             Text("Numbers in other apps")
         } footer: {
-            JustifiedText("Copy contacts puts the Android phone's contacts in a \"REGISTER\" group in this iPhone's Contacts, kept up to date, so the Phone app, Siri and caller ID show their names; numbers already in your own contacts are left out. Switching it off deletes exactly those copies. Calls made here also appear in the Phone app's Recents; tapping one calls back through the Android phone. To call numbers you tap in other apps, choose this app in Settings › Apps › Default Apps › Calling (needs a paid Apple developer account), or use the \"Call with\" shortcut in the Shortcuts app.")
+            JustifiedText("Copy contacts puts the Android phone's contacts in a \"SimBridge\" group in this iPhone's Contacts, kept up to date, so the Phone app, Siri and caller ID show their names; numbers already in your own contacts are left out. Switching it off deletes exactly those copies. Calls made here also appear in the Phone app's Recents; tapping one calls back through the Android phone. To call numbers you tap in other apps, choose this app in Settings › Apps › Default Apps › Calling (needs a paid Apple developer account), or use the \"Call with\" shortcut in the Shortcuts app.")
         }
     }
 }
@@ -1320,8 +1320,8 @@ private struct QRScanner: UIViewControllerRepresentable {
 }
 
 
-/// REGISTER: the Android phone's low-battery alert on this iPhone.
-/// REGISTER: Away from the Android phone: on or off.
+/// SimBridge: the Android phone's low-battery alert on this iPhone.
+/// SimBridge: Away from the Android phone: on or off.
 struct AwayAlertSection: View {
     @ObservedObject private var alert = AwayAlert.shared
 
@@ -1354,7 +1354,7 @@ struct BatteryAlertSection: View {
 }
 
 
-/// REGISTER: back to a fresh install: unpaired, no synced data, every setting at its default; then the app closes.
+/// SimBridge: back to a fresh install: unpaired, no synced data, every setting at its default; then the app closes.
 @MainActor
 enum AppReset {
     static func run(_ model: AppModel) {
@@ -1371,7 +1371,7 @@ enum AppReset {
 }
 
 
-/// REGISTER: the full reset, also at the end of the Link tab (it is in Advanced too).
+/// SimBridge: the full reset, also at the end of the Link tab (it is in Advanced too).
 struct ResetSection: View {
     @Environment(\.appModel) private var model
     @State private var confirm = false

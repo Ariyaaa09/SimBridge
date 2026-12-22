@@ -47,7 +47,7 @@ class OpusCodec(override val rate: Int = 16000, val bitrate: Int = 32000, comple
         setUseDTX(false); setUseInbandFEC(false)
     }
     private var enc = newEncoder()
-    /** REGISTER: frames the encoder refused (an internal check of the Java Opus port failed); counted for the log. */
+    /** SimBridge: frames the encoder refused (an internal check of the Java Opus port failed); counted for the log. */
     @Volatile var encodeFailures = 0; private set
     private val dec = io.github.jaredmdobson.concentus.OpusDecoder(rate, 1)
     private val out = ByteArray(1275)
@@ -56,7 +56,7 @@ class OpusCodec(override val rate: Int = 16000, val bitrate: Int = 32000, comple
         val res = ArrayList<ByteArray>(1)
         var i = 0
         while (i + frame <= pcm.size) {
-            // REGISTER: the Java Opus port can throw AssertionError (an Error, not an Exception) on rare input: it ended
+            // SimBridge: the Java Opus port can throw AssertionError (an Error, not an Exception) on rare input: it ended
             // the whole Android app mid-call (link dropped, the call's notification left behind). That one frame is
             // skipped and the encoder is started afresh; the call goes on.
             try {

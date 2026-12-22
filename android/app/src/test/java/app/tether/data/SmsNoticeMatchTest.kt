@@ -4,7 +4,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** REGISTER: which SMS-app notification belongs to a conversation read on the iPhone. */
+/** SimBridge: which SMS-app notification belongs to a conversation read on the iPhone. */
 class SmsNoticeMatchTest {
     @Test fun theSameNumberWrittenDifferentlyMatches() {
         assertTrue(SmsNoticeListener.matches(listOf("0912 345 6789"), listOf("+989123456789"), emptyList()))

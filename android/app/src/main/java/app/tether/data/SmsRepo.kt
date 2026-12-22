@@ -84,7 +84,7 @@ class SmsRepo(private val ctx: Context) {
 
     /** Called by the observer and by SmsReceiver (the provider may lag the broadcast). */
     /**
-     * REGISTER: only the query and the bookkeeping hold the lock; the texts are handed on after it is released, so a
+     * SimBridge: only the query and the bookkeeping hold the lock; the texts are handed on after it is released, so a
      * slow send to the iPhone never keeps another caller (the main thread among them) waiting.
      */
     fun poll(onNew: (Sms) -> Unit) {
@@ -94,7 +94,7 @@ class SmsRepo(private val ctx: Context) {
         for (s in news) onNew(s)
     }
 
-    /** The newest text already handed on (REGISTER: SmsReceiver stops looking once anyone has handed on a newer one). */
+    /** The newest text already handed on (SimBridge: SmsReceiver stops looking once anyone has handed on a newer one). */
     val lastPushedId: Long get() = synchronized(this) { lastPushed }
 
     /**
@@ -143,7 +143,7 @@ class SmsRepo(private val ctx: Context) {
         }
     }
 
-    /** The numbers a conversation is with (REGISTER: to find its notification). */
+    /** The numbers a conversation is with (SimBridge: to find its notification). */
     fun addressesIn(thread: Long): List<String> = try {
         ctx.contentResolver.query(uri, arrayOf("address"), "thread_id = ?", arrayOf(thread.toString()), "_id DESC LIMIT 50")
             ?.use { c -> buildSet { while (c.moveToNext()) c.getString(0)?.let { add(it) } }.toList() } ?: emptyList()
@@ -234,7 +234,7 @@ class SmsReceiver : BroadcastReceiver() {
         val pending = goAsync()
         Thread {
             try {
-                // REGISTER: look every 250 ms (up to 12 s) for the row the default SMS app stores, so the
+                // SimBridge: look every 250 ms (up to 12 s) for the row the default SMS app stores, so the
                 // text reaches the iPhone as soon as it is there instead of after a fixed wait.
                 val start = app.sms.lastPushedId
                 val until = android.os.SystemClock.elapsedRealtime() + 12_000

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.0 — 2026-12-22
+
+- SimBridge, a personal build on REGISTER 1.3.7 (MIT).
+- iPhone: the system typeface and bars; Recents, Keypad, Contacts, contact card and call screen laid out like the
+  iPhone's own apps; keypad tones; redial; Add Number; a letter index in Contacts; details for unknown callers.
+
 ## Unreleased
 
 ## 1.3.7 — 2026-12-10

@@ -9,7 +9,7 @@ import android.service.notification.StatusBarNotification
 import android.util.Log
 
 /**
- * REGISTER: a text read (or deleted) on the iPhone also takes its notification off this phone. The default SMS app
+ * SimBridge: a text read (or deleted) on the iPhone also takes its notification off this phone. The default SMS app
  * (Samsung Messages) keeps its own list, so marking the row read is not enough to clear what it shows; this listener
  * removes that app's notification for the conversation. Access is granted through adb ([app.tether.adb.Adb.allowNotices]).
  */

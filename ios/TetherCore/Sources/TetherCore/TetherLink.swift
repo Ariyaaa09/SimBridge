@@ -42,7 +42,7 @@ public final class TetherLink: NSObject {
     public let queue: DispatchQueue
     public private(set) var state: State = .unpaired { didSet { if state != oldValue { delegate?.link(self, didChange: state) } } }
     public var log: (String) -> Void = { print("[link] \($0)") }
-    /// REGISTER: the connection's signal strength (RSSI, dBm), read every 4 s while a session is up (on `queue`).
+    /// SimBridge: the connection's signal strength (RSSI, dBm), read every 4 s while a session is up (on `queue`).
     public var onSignal: ((Int) -> Void)?
     private var signalTimer: DispatchSourceTimer?
 
@@ -363,7 +363,7 @@ public final class TetherLink: NSObject {
                 log("reconnecting at once")
                 connect(p)
             }
-            // REGISTER: scan now as well. When the Android app restarts it comes back under a new Bluetooth address,
+            // SimBridge: scan now as well. When the Android app restarts it comes back under a new Bluetooth address,
             // so the connect above waits for an identifier that is gone; the retry timer below does not run while iOS
             // keeps this app suspended, but a scan does, and its discovery switches the connect to the new one.
             if central.state == .poweredOn, isPaired { central.scanForPeripherals(withServices: [TetherUUID.service], options: nil) }
@@ -478,7 +478,7 @@ public final class TetherLink: NSObject {
             return
         }
         // A record left half received (a lost GATT chunk) never completes: the keep-alive ends such a session.
-        // REGISTER: a record completed here is progress, so the clock starts again for the bytes left over
+        // SimBridge: a record completed here is progress, so the clock starts again for the bytes left over
         // (with steady traffic there is nearly always a part of the next record waiting).
         partialSince = reader.pendingBytes == 0 ? nil : (completed ? Date() : (partialSince ?? Date()))
     }
@@ -622,7 +622,7 @@ public final class TetherLink: NSObject {
         // a receive timestamp could look stale even though the link is fine. CoreBluetooth reports real disconnects.
         t.setEventHandler { [weak self] in
             guard let self else { return }
-            // REGISTER: the same half record must look stuck on two ticks in a row. The first tick after iOS wakes
+            // SimBridge: the same half record must look stuck on two ticks in a row. The first tick after iOS wakes
             // the app counts the time it was suspended, and the bytes still on their way usually arrive right after.
             if let p = self.partialSince, Date().timeIntervalSince(p) > 10 {
                 if self.stallSuspect == p { self.failAndRetry("stream stalled mid-record"); return }
@@ -672,7 +672,7 @@ extension TetherLink: CBCentralManagerDelegate {
     public func centralManager(_ central: CBCentralManager, didConnect p: CBPeripheral) {
         connectWatchdog?.cancel(); connectWatchdog = nil
         connectedThisAttempt = true
-        central.stopScan()   // REGISTER: the scan started with the reconnect is not needed any more
+        central.stopScan()   // SimBridge: the scan started with the reconnect is not needed any more
         l2capOpenFailed = false; upgradeTries = 0
         log("connected \(p.identifier)")
         cancelledByUs = nil

@@ -53,7 +53,7 @@ import app.tether.core.Phone as PhoneEntry
 /** Routes everything between the iPhone link, the phone's data, calls and call audio. */
 class Hub(private val app: TetherApp) : ConnectionListener {
     companion object {
-        /** REGISTER: the longest a carrier code (or a menu reply) may take before it is given up. */
+        /** SimBridge: the longest a carrier code (or a menu reply) may take before it is given up. */
         const val USSD_LIMIT_MS = 40_000L
         const val TAG = "Tether"
         const val PAGE_WEIGHT = 12_000
@@ -88,7 +88,7 @@ class Hub(private val app: TetherApp) : ConnectionListener {
     @Volatile private var ussdSince = 0L
 
     /**
-     * REGISTER: takes the one USSD slot. A code whose answer never came (the dialer or adb stuck) used to keep it
+     * SimBridge: takes the one USSD slot. A code whose answer never came (the dialer or adb stuck) used to keep it
      * forever, so every later code got "Another code is still waiting" until the app restarted (2026-12-04).
      */
     private fun ussdTake(): Boolean {
@@ -434,7 +434,7 @@ class Hub(private val app: TetherApp) : ConnectionListener {
                 Log.i(TAG, "contact.star $id=$on -> $n")
                 c.send(Message(T.CONTACT_RESULT, JSONObject().put("ok", n >= 0).put("id", id).apply { if (n < 0) put("err", "Android refused the change") }, re = m.id))
             }
-            // REGISTER: the call is answered first; the audio claim never holds the answer up (it waited for the audio lock
+            // SimBridge: the call is answered first; the audio claim never holds the answer up (it waited for the audio lock
             // while the helper could not start, and the caller hung up before the answer was made).
             T.CALL_ANSWER -> {
                 val cid = m.b.optString("cid")
@@ -502,7 +502,7 @@ class Hub(private val app: TetherApp) : ConnectionListener {
                         val refused = app.prefs.getInt(key, 0)
                         val adb = app.prefs.getBoolean("adb_paired", false)
                         if (UssdRoute.dial(refused, adb) && ussdDialer.available()) ussdDialer.dial(code, sub).also { res ->
-                            // REGISTER: dialing did not work either: the next code tries Android's API again.
+                            // SimBridge: dialing did not work either: the next code tries Android's API again.
                             if (!res.optBoolean("ok")) app.prefs.edit().putInt(key, 0).apply()
                         }
                         else ussd.send(code, sub).also { res ->
@@ -633,7 +633,7 @@ class Hub(private val app: TetherApp) : ConnectionListener {
         broadcast(Message(T.CALLS_BATCH, JSONObject().put("items", JSONArray(news.map { it.json() })).put("more", false)))
     }
 
-    /** REGISTER: one path for every new text, so the iPhone is always woken (it was not when SmsReceiver found it first). */
+    /** SimBridge: one path for every new text, so the iPhone is always woken (it was not when SmsReceiver found it first). */
     private fun pushNewSms(s: app.tether.core.Sms) {
         if (!forwardable(s)) return
         targets(real = !TestGuards.isTestNumber(s.addr)).forEach {
@@ -722,7 +722,7 @@ class Hub(private val app: TetherApp) : ConnectionListener {
                 bg { sendScheduled(null, null, null) }
             }
         }
-        // REGISTER: off the main thread (this runs there): the poll queries the SMS provider and sends to the clients.
+        // SimBridge: off the main thread (this runs there): the poll queries the SMS provider and sends to the clients.
         if (results.isNotEmpty()) bg { pollSms() }
     }
 
@@ -793,7 +793,7 @@ class Hub(private val app: TetherApp) : ConnectionListener {
     // ------------------------------------------------------------------ delete, block, mute
 
     /**
-     * REGISTER: read or deleted on the iPhone → the default SMS app's notification for it goes too (and all of its
+     * SimBridge: read or deleted on the iPhone → the default SMS app's notification for it goes too (and all of its
      * notifications when nothing is left unread). The listener is granted through adb the first time it is needed.
      */
     @Volatile private var noticeGrantTried = false
@@ -820,7 +820,7 @@ class Hub(private val app: TetherApp) : ConnectionListener {
     /** Deletes messages or a whole conversation; every client (the asking one included) gets sms.deleted. */
     private fun deleteSms(c: Connection, m: Message) {
         val ids = longs(m.b.optJSONArray("ids")); val thread = if (m.b.has("thread")) m.b.getLong("thread") else null
-        // REGISTER: the numbers, before the rows are gone (their notification is cleared afterwards).
+        // SimBridge: the numbers, before the rows are gone (their notification is cleared afterwards).
         val numbers = if (dry(c)) emptyList() else runCatching {
             if (thread != null) app.sms.addressesIn(thread)
             else ids.take(200).takeIf { it.isNotEmpty() }?.let { l -> app.sms.query("_id IN (${l.joinToString(",")})", null, "_id DESC", 200).map { it.addr }.distinct() } ?: emptyList()
@@ -1546,7 +1546,7 @@ class Hub(private val app: TetherApp) : ConnectionListener {
         /** A client answered, dialed or asked to move the call to itself. */
         fun claim(c: Connection) {
             preclaim(c)
-            // REGISTER: never wait long for the audio lock on the message thread; audio control takes the claim then.
+            // SimBridge: never wait long for the audio lock on the message thread; audio control takes the claim then.
             if (lock.tryLock(300, TimeUnit.MILLISECONDS)) {
                 try { owner = c; claimedKey = keyOf(c); claimedAt = c.lastAction } finally { lock.unlock() }
             } else {

@@ -34,24 +34,25 @@ struct RootView: View {
             ReturnToCallBanner()
             RemoteCallBanner()
             LinkHealthBanner()
-            if model.isPaired || router.tab != .link { StatusStrip() }
+            // The carrier, signal and battery of the SIM phone, on the Keypad only (Settings has them in full).
+            if model.isPaired && router.tab == .keypad { StatusStrip() }
             TabView(selection: $router.tab) {
                 RecentsView()
-                    .tabItem { Label("Recents", systemImage: "clock") }
+                    .tabItem { Label("Recents", systemImage: "clock.fill") }
                     .badge(model.missedCount)
                     .tag(Router.Tab.recents)
                 ContactsView()
-                    .tabItem { Label("Contacts", systemImage: "person.crop.circle") }
+                    .tabItem { Label("Contacts", systemImage: "person.crop.circle.fill") }
                     .tag(Router.Tab.contacts)
                 KeypadView()
                     .tabItem { Label("Keypad", systemImage: "circle.grid.3x3.fill") }
                     .tag(Router.Tab.keypad)
                 MessagesView()
-                    .tabItem { Label("Messages", systemImage: "message") }
+                    .tabItem { Label("Messages", systemImage: "message.fill") }
                     .badge(model.unreadTotal)
                     .tag(Router.Tab.messages)
                 LinkView()
-                    .tabItem { Label("Link", systemImage: "antenna.radiowaves.left.and.right") }
+                    .tabItem { Label("Settings", systemImage: "gear") }
                     .badge(updates.hasNews ? Text(verbatim: "1") : nil)
                     .tag(Router.Tab.link)
             }
@@ -201,7 +202,7 @@ struct StatusStrip: View {
         if model.isPaired, !model.linkState.isConnected, model.linkState != .searching {
             return Color.red.opacity(0.12)
         }
-        return Color(.secondarySystemBackground)
+        return .clear
     }
 
     private var stateText: LocalizedStringKey {
@@ -352,7 +353,7 @@ extension View {
 }
 
 
-/// REGISTER: a slim bar at the top when the Android phone is far away (weak Bluetooth signal) or the link has been
+/// SimBridge: a slim bar at the top when the Android phone is far away (weak Bluetooth signal) or the link has been
 /// down for a few seconds, so a call that may not come through is no surprise.
 struct LinkHealthBanner: View {
     @Environment(\.appModel) private var model

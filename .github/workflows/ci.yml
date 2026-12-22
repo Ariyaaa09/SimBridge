@@ -1,4 +1,4 @@
-# REGISTER: builds and tests both apps on every push to main.
+# SimBridge: builds and tests both apps on every push to main.
 name: CI
 on:
   push:

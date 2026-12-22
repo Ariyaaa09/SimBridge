@@ -9,7 +9,7 @@ import android.os.LocaleList
 import java.util.Locale
 
 /**
- * REGISTER: the app's own language (Persian, or English in capitals) and look (like the phone, light or dark), chosen
+ * SimBridge: the app's own language (Persian, or English in capitals) and look (like the phone, light or dark), chosen
  * in the app whatever the phone's own settings are. Persian is the default.
  */
 object UiPrefs {

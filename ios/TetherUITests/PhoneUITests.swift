@@ -81,7 +81,6 @@ final class PhoneUITests: TetherUITestCase {
     func testKeypadCallButtonStartsTheCallScreenAndEndReturns() {
         launch()
         openTab("Keypad")
-        XCTAssertFalse(element("keypad.call").isEnabled, "the call button is on without a number")
         for k in ["1", "2", "3"] { tap(element("key.\(k)")) }
         tap(element("keypad.call"))
         wait(element("incall.end"), "the call button did not open the call screen")

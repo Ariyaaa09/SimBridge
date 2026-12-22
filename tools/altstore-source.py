@@ -47,21 +47,21 @@ def make(a):
         "minOSVersion": info.get("MinimumOSVersion", "16.0"),
     }
     source = {
-        "name": "REGISTER",
+        "name": "SimBridge",
         "identifier": "app.register.source",
         "subtitle": "Your Android phone's calls and texts on your iPhone",
-        "description": "The iPhone app of REGISTER. It needs the REGISTER app on an Android phone that holds the SIM cards.",
+        "description": "The iPhone app of SimBridge. It needs the SimBridge app on an Android phone that holds the SIM cards.",
         "iconURL": f"{RAW}/ios/Tether/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png",
         "website": REPO,
         "tintColor": "#1E88E5",
         "apps": [{
-            "name": info.get("CFBundleDisplayName") or info.get("CFBundleName", "REGISTER"),
+            "name": info.get("CFBundleDisplayName") or info.get("CFBundleName", "SimBridge"),
             "bundleIdentifier": info["CFBundleIdentifier"],
-            "developerName": "REGISTER",
+            "developerName": "SimBridge",
             "subtitle": "Calls, texts and contacts of your Android phone",
             "localizedDescription": (
-                "REGISTER puts an Android phone's calls, SMS, contacts and call history on your iPhone over an end-to-end "
-                "encrypted Bluetooth link, with no server and no account. Install REGISTER on the Android phone "
+                "SimBridge puts an Android phone's calls, SMS, contacts and call history on your iPhone over an end-to-end "
+                "encrypted Bluetooth link, with no server and no account. Install SimBridge on the Android phone "
                 "with the SIM cards first, then pair with its QR code."),
             "iconURL": f"{RAW}/ios/Tether/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png",
             "tintColor": "#1E88E5",

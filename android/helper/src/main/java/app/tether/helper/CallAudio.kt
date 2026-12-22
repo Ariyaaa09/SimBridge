@@ -737,7 +737,7 @@ object CallAudio {
     }
 
     /**
-     * REGISTER: Qualcomm's own device mutes. Its HAL (voice.c) takes "device_mute=true;direction=rx|tx" and sets the
+     * SimBridge: Qualcomm's own device mutes. Its HAL (voice.c) takes "device_mute=true;direction=rx|tx" and sets the
      * "Voice Rx Device Mute" / "Voice Tx Device Mute" mixer controls: the earpiece and the microphone, at the device.
      * The iPhone's voice goes in through the in-call music route (telephony_tx), which is mixed into the call after
      * the Tx device, so it still reaches the other side. Only mixer controls: nothing opens a PCM device. One UI on
@@ -785,7 +785,7 @@ object CallAudio {
 
     private fun stopKeeper() { keeper?.interrupt(); keeper = null }
 
-    /** REGISTER: no device mute and no keeper, whatever the call's plan was (the end of every bridged call). */
+    /** SimBridge: no device mute and no keeper, whatever the call's plan was (the end of every bridged call). */
     fun clearDeviceMutes() {
         if (silence == Silence.SAMSUNG_QUALCOMM || silence == Silence.QUALCOMM || deviceRx || deviceTx) {
             runCatching { qcDeviceMutes(rx = false, tx = false) }
@@ -831,7 +831,7 @@ object CallAudio {
                 Silence.SAMSUNG_QUALCOMM -> {
                     // Not Samsung's call keys (#13): the Qualcomm HAL's Rx device mute, and no stream mute (see Silence).
                     if (streamMuted || am.isStreamMute(AudioManager.STREAM_VOICE_CALL)) muteVoiceStream(false)
-                    // REGISTER: the earpiece's Rx mute and the microphone's Tx mute go through one keeper (One UI undid
+                    // SimBridge: the earpiece's Rx mute and the microphone's Tx mute go through one keeper (One UI undid
                     // them on routing events: the screen turning off, the proximity sensor).
                     qcDeviceMutes(rx = muted, tx = muted && (mic || deviceTx))
                     Local(if (muted) "earpiece: Rx device mute on, call volume held at its lowest step" else "earpiece: Rx device mute off", true)
@@ -841,7 +841,7 @@ object CallAudio {
                     // Never muted (see Silence: on Samsung One UI ignores it, elsewhere it silenced the injected voice
                     // too); undo a mute left by an older version or a crashed helper (nobody else mutes this stream).
                     if (streamMuted || am.isStreamMute(AudioManager.STREAM_VOICE_CALL)) muteVoiceStream(false)
-                    // REGISTER: the microphone's device mute (vendorMicMute, Samsung's Qualcomm phones) ends with the
+                    // SimBridge: the microphone's device mute (vendorMicMute, Samsung's Qualcomm phones) ends with the
                     // bridged call. Left on, its keeper put it back every 150 ms, so the next call answered on this phone
                     // sent no voice until the phone restarted.
                     if (!muted) qcDeviceMutes(rx = false, tx = false)
@@ -873,7 +873,7 @@ object CallAudio {
     fun vendorMicMute(on: Boolean, errors: org.json.JSONArray): String? {
         val m = if (on) "1" else "0"
         return try {
-            // REGISTER: Samsung's Qualcomm phones (the Galaxy A73) mute the microphone with Qualcomm's device mute.
+            // SimBridge: Samsung's Qualcomm phones (the Galaxy A73) mute the microphone with Qualcomm's device mute.
             if (silence == Silence.SAMSUNG_QUALCOMM) { qcDeviceMutes(rx = deviceRx, tx = on); return "device mute tx=$m" }
             val key = micKey(silence, on) ?: return if (codecMic) {
                 if (CodecMic.set(on)) "codec mic=$m" else { errors.put("codec mic mute did not start"); null }

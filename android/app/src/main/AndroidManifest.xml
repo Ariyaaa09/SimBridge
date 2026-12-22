@@ -101,7 +101,7 @@
         <activity android:name=".ui.SettingsActivity" android:exported="false" />
         <activity android:name=".ui.HelpActivity" android:exported="false" />
 
-        <!-- REGISTER: clears the SMS app's notification for a text read on the iPhone (granted through adb). -->
+        <!-- SimBridge: clears the SMS app's notification for a text read on the iPhone (granted through adb). -->
         <service
             android:name=".data.SmsNoticeListener"
             android:exported="true"

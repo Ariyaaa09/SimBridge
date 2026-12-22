@@ -52,10 +52,10 @@ final class CallController: NSObject {
     /// Actions we created ourselves to mirror something done on the Android phone (must not be echoed back).
     private var mirrored = Set<UUID>()
     private var answeredHere = Set<UUID>()
-    /// REGISTER: the answer sent for a ringing call is sent again while the Android phone still says "ringing"
+    /// SimBridge: the answer sent for a ringing call is sent again while the Android phone still says "ringing"
     /// (an answer written into a link that had gone quiet, or one the Android phone could not act on at once).
     private var answerChecks: [UUID: Task<Void, Never>] = [:]
-    /// Answers tapped in REGISTER's own call screen (the link log tells them from the system's call screen).
+    /// Answers tapped in SimBridge's own call screen (the link log tells them from the system's call screen).
     private var answeredInApp = Set<UUID>()
     private var reportedConnecting = Set<UUID>()
     private var reportedConnected = Set<UUID>()
@@ -146,7 +146,7 @@ final class CallController: NSObject {
     /// End actions sent only to probe CallKit (for a call that does not exist): never acted on if they arrive.
     private var probes = Set<UUID>()
 
-    /// REGISTER: asks CallKit whether it still reaches this app's provider. An empty transaction cannot tell: CallKit
+    /// SimBridge: asks CallKit whether it still reaches this app's provider. An empty transaction cannot tell: CallKit
     /// refuses it as empty before it looks for the provider, so the 1.3.6 checks never saw a lost one (2026-12-10, the
     /// call at 17:36: both call screens' Answer did nothing for 17 s and the check every 3 s found nothing). This sends an
     /// end action for a call that does not exist: a working CallKit answers "unknown call", a lost one "unknown call
@@ -214,7 +214,7 @@ final class CallController: NSObject {
         let hasReceiver = UIDevice.current.userInterfaceIdiom == .phone
         let options = AudioRoutes.options(inputs: available, hasReceiver: hasReceiver)
         let kind = AudioRoutes.current(outputs: outs.map(\.type))
-        // REGISTER: setting the session's category again during a call (an engine restart, an interruption, the
+        // SimBridge: setting the session's category again during a call (an engine restart, an interruption, the
         // proximity sensor) drops the speaker override, and the call went back to the earpiece by itself. The user did
         // not choose that: put the speaker back. A headset or car that takes the call still wins (not built in).
         if audioSessionActive && speakerWanted && (reason == .categoryChange || reason == .routeConfigurationChange || reason == .wakeFromSleep)
@@ -283,13 +283,13 @@ final class CallController: NSObject {
     /// The CallKit details of each ringing call, kept to report it again on a new provider (see [request]).
     private var incomingUpdates: [UUID: CXCallUpdate] = [:]
 
-    /// REGISTER: before a call rings, an empty request checks that CallKit still knows our provider. When iOS's call
+    /// SimBridge: before a call rings, an empty request checks that CallKit still knows our provider. When iOS's call
     /// service restarted since (hours earlier, in the background), the call was shown but Answer and Decline never
     /// reached this app and it kept ringing (2026-12-05); the provider is set up again first, then the call reported.
     ///
-    /// REGISTER 1.3.7: with no other call up, every incoming call now rings on a provider set up just for it. A provider
+    /// SimBridge 1.3.7: with no other call up, every incoming call now rings on a provider set up just for it. A provider
     /// can stay known to CallKit for reports while its actions no longer reach the app (2026-12-10 17:36: the report
-    /// said "ok", yet Answer on the lock screen and in REGISTER did nothing and CallKit later answered "unknown call
+    /// said "ok", yet Answer on the lock screen and in SimBridge did nothing and CallKit later answered "unknown call
     /// provider"); a new provider costs nothing and has never been seen stale.
     private func reportIncoming(_ uuid: UUID, _ update: CXCallUpdate, then: @escaping @MainActor () -> Void) {
         incomingUpdates[uuid] = update
@@ -299,8 +299,8 @@ final class CallController: NSObject {
         reportIncomingNow(uuid, update, then: then)
     }
 
-    /// REGISTER: while a call rings, CallKit is asked every 3 s whether it still knows our provider. When its daemon
-    /// restarted during the ring, the iPhone's call screen still shows but its Answer does nothing (only REGISTER's
+    /// SimBridge: while a call rings, CallKit is asked every 3 s whether it still knows our provider. When its daemon
+    /// restarted during the ring, the iPhone's call screen still shows but its Answer does nothing (only SimBridge's
     /// own screen could answer): the provider is set up again and the call rings again on a call screen that works.
     private var ringWatch: [UUID: Task<Void, Never>] = [:]
     private func watchRinging(_ uuid: UUID) {
@@ -563,7 +563,7 @@ final class CallController: NSObject {
         }
     }
 
-    /// REGISTER: after an answer the Android phone's call should leave "ringing" within a moment. While it does not,
+    /// SimBridge: after an answer the Android phone's call should leave "ringing" within a moment. While it does not,
     /// the answer is sent again (3 times, 2.5 s apart) and the link is checked, so a tap on the iPhone's call screen
     /// is never lost when the link had gone quiet in the background.
     private func checkAnswered(_ uuid: UUID, _ cid: String, attempt: Int) {
@@ -708,7 +708,7 @@ final class CallController: NSObject {
 
     static let phoneRecentsKey = "callsInPhoneRecents"
     /// On by default since 2026-12-01 (calls in the Phone app as with the SIM in the iPhone); a stored "off" is kept.
-    static var callsInPhoneRecents: Bool { UserDefaults.standard.bool(forKey: phoneRecentsKey) }   // REGISTER: off unless switched on
+    static var callsInPhoneRecents: Bool { UserDefaults.standard.bool(forKey: phoneRecentsKey) }   // SimBridge: off unless switched on
 
     /// The "Show calls in the Phone app" switch: CallKit reads the configuration again when it is replaced.
     func applyRecentsSetting() {
@@ -751,7 +751,7 @@ final class CallController: NSObject {
             guard let error else { return }
             Task { @MainActor in
                 if !retried, Self.lostProvider(error), let again = action.copy() as? CXCallAction {
-                    // REGISTER: answering a call that rings on a lost provider: set CallKit up again now (the old
+                    // SimBridge: answering a call that rings on a lost provider: set CallKit up again now (the old
                     // provider's ringing screen goes with it), report the call again on the new one, then answer.
                     if action is CXAnswerCallAction, let update = self.incomingUpdates[action.callUUID], self.uuids.count <= 1 {
                         self.rebuildCallKit("CallKit no longer knew this app's provider (answering)", force: true)
@@ -783,7 +783,7 @@ final class CallController: NSObject {
             Task { @MainActor in
                 self?.endedHere.remove(uuid)
                 if Self.lostProvider(error) {
-                    // REGISTER: the call is already ended here and on the Android phone; a new provider takes the
+                    // SimBridge: the call is already ended here and on the Android phone; a new provider takes the
                     // old one's call screen (and the call icon at the top) away at once.
                     self?.rebuildCallKit("CallKit no longer knew this app's provider (CXEndCallAction)", force: (self?.uuids.count ?? 0) <= 1)
                 } else {
@@ -795,9 +795,9 @@ final class CallController: NSObject {
     func answer(_ uuid: UUID) {
         answeredInApp.insert(uuid)
         run(CXAnswerCallAction(call: uuid))
-        // REGISTER: CallKit normally performs the answer within a moment. When it does not (its provider no longer
+        // SimBridge: CallKit normally performs the answer within a moment. When it does not (its provider no longer
         // reaches this app), the answer goes to the Android phone directly after 2 s and the call comes back on a new
-        // provider as soon as the Android phone says it is up: Answer in REGISTER always answers.
+        // provider as soon as the Android phone says it is up: Answer in SimBridge always answers.
         Task { @MainActor [weak self] in
             try? await Task.sleep(nanoseconds: 2_000_000_000)
             guard let self, !self.answeredHere.contains(uuid), let cid = self.cids[uuid], self.lastState[cid] == "ringing" else { return }
@@ -810,7 +810,7 @@ final class CallController: NSObject {
     private var answeredDirectly = Set<String>()
 
     private func answerWithoutCallKit(_ uuid: UUID, _ cid: String) {
-        LinkJournal.shared.add("answer: CallKit did not perform REGISTER's answer in 2 s (\(cid)); answered directly, the call comes back on a new CallKit provider")
+        LinkJournal.shared.add("answer: CallKit did not perform SimBridge's answer in 2 s (\(cid)); answered directly, the call comes back on a new CallKit provider")
         model.send(MsgType.callAnswer, CallRef(cid: cid))
         answers.answered(cid)
         answeredDirectly.insert(cid)
@@ -941,12 +941,12 @@ extension CallController {
         Microphone.checkForCall("answer")
         let fromApp = answeredInApp.remove(uuid) != nil
         if mirrored.remove(uuid) == nil, let cid = cids[uuid] {
-            LinkJournal.shared.add("answer from this iPhone (\(cid)) on \(fromApp ? "REGISTER's call screen" : "the iPhone's call screen")")
+            LinkJournal.shared.add("answer from this iPhone (\(cid)) on \(fromApp ? "SimBridge's call screen" : "the iPhone's call screen")")
             model.send(MsgType.callAnswer, CallRef(cid: cid))
             checkAnswered(uuid, cid, attempt: 1)
             answers.answered(cid)
         } else if cids[uuid] == nil {
-            LinkJournal.shared.add("answer from this iPhone with no call id (\(fromApp ? "REGISTER's call screen" : "the iPhone's call screen"))")
+            LinkJournal.shared.add("answer from this iPhone with no call id (\(fromApp ? "SimBridge's call screen" : "the iPhone's call screen"))")
         }
         updateScreen(uuid, force: true)   // the answered call takes the screen (call waiting: not the held one)
     }

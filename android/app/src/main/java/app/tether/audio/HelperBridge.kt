@@ -146,7 +146,7 @@ class HelperBridge(private val ctx: Context) {
                 when (type) {
                     HELLO -> {
                         hello = JSONObject(String(p)); Log.i(TAG, "helper connected: $hello"); onChange?.invoke()
-                        // REGISTER: the helper runs, so adb works: an old wireless-debugging notice ("paired, but not
+                        // SimBridge: the helper runs, so adb works: an old wireless-debugging notice ("paired, but not
                         // connected yet") is out of date.
                         runCatching { ctx.getSystemService(android.app.NotificationManager::class.java).cancel(Adb.NOTIF_ADB) }
                     }

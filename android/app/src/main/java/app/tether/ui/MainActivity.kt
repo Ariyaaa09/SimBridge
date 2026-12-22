@@ -57,7 +57,7 @@ class MainActivity : Activity() {
     private lateinit var root: LinearLayout
     private lateinit var scroller: ScrollView
     private val advanced get() = page == Page.ADVANCED
-    /** REGISTER: Persian (right to left, Persian digits) or English (capitals, a touch smaller and spaced out). */
+    /** SimBridge: Persian (right to left, Persian digits) or English (capitals, a touch smaller and spaced out). */
     private val isFa by lazy { UiPrefs.isFa(this) }
     private val dir get() = if (isFa) View.TEXT_DIRECTION_RTL else View.TEXT_DIRECTION_LTR
     private fun sized(sp: Float) = sp * (if (isFa) 0.9f else 0.86f)   // Vazirmatn draws large: one scale for every text
@@ -67,7 +67,7 @@ class MainActivity : Activity() {
     private var qrBitmap: Bitmap? = null
     private var qrLegacy = false
     private val listener: () -> Unit = { main.post { render() } }
-    private val updater by lazy { Updater.get(this, "REGISTER-Android") }
+    private val updater by lazy { Updater.get(this, "SimBridge-Android") }
 
     /** Runtime permissions this Android version knows: Bluetooth ones from 12, notifications from 13. */
     private val perms = (
@@ -83,7 +83,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.decorView.layoutDirection = if (UiPrefs.isFa(this)) android.view.View.LAYOUT_DIRECTION_RTL else android.view.View.LAYOUT_DIRECTION_LTR   // REGISTER: Persian, right to left
+        window.decorView.layoutDirection = if (UiPrefs.isFa(this)) android.view.View.LAYOUT_DIRECTION_RTL else android.view.View.LAYOUT_DIRECTION_LTR   // SimBridge: Persian, right to left
         app = application as TetherApp
         root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(20), dp(16), dp(28)) }
         scroller = ScrollView(this).apply { addView(root); setBackgroundColor(color(R.color.background)); isFillViewport = true }
@@ -165,7 +165,7 @@ class MainActivity : Activity() {
     }
 
 
-    /** REGISTER: the home screen and the pages its rows open. */
+    /** SimBridge: the home screen and the pages its rows open. */
     private enum class Page { HOME, SETUP, AUDIO, LOOK, ADVANCED, ABOUT }
     private var page = Page.HOME
 
@@ -217,7 +217,7 @@ class MainActivity : Activity() {
         // Settings.
         val h = app.hub.audio.helperStatus()
         val running = h.optString("state") == "running"
-        // REGISTER: the phone's own dial pad and recent calls (calls on this phone itself).
+        // SimBridge: the phone's own dial pad and recent calls (calls on this phone itself).
         val calls = group(null)
         calls.addView(row(R.drawable.ic_link_phone, R.color.tile_green, getString(R.string.row_keypad), null, last = true) {
             runCatching { startActivity(Intent(this, DialerActivity::class.java)) }
@@ -454,7 +454,7 @@ class MainActivity : Activity() {
         adv.addView(button(getString(R.string.action_selftest), secondary = true, full = true) { Thread { app.hub.selftest() }.start() })
         adv.addView(button(getString(R.string.link_log), secondary = true, full = true) { showLinkLog() })
 
-        // REGISTER: back to a fresh install (pairing, settings, permissions; Android ends the app afterwards).
+        // SimBridge: back to a fresh install (pairing, settings, permissions; Android ends the app afterwards).
         val reset = card(null)
         reset.addView(label(getString(R.string.reset_note), R.color.muted, 13f))
         reset.addView(button(getString(R.string.reset_title), full = true, danger = true) {
@@ -502,7 +502,7 @@ class MainActivity : Activity() {
         LinkLog.init(this)
         val body = LinkLog.tail(600)
         val version = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: "?"
-        val header = "REGISTER $version · ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} · " +
+        val header = "SimBridge $version · ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} · " +
             "Android ${android.os.Build.VERSION.RELEASE} (SDK ${android.os.Build.VERSION.SDK_INT})"
         val text = header + "\n\n" + body.ifEmpty { getString(R.string.link_log_empty) }
         val view = TextView(this).apply {
@@ -512,19 +512,19 @@ class MainActivity : Activity() {
         }
         AlertDialog.Builder(this).setTitle(R.string.link_log).setView(ScrollView(this).apply { addView(view) })
             .setPositiveButton(R.string.action_share) { _, _ ->
-                // REGISTER: as a .txt file, like the problem report (a long text pasted into a chat gets cut up).
+                // SimBridge: as a .txt file, like the problem report (a long text pasted into a chat gets cut up).
                 runCatching {
                     val file = ReportProvider.write(this, text, kind = "link-log")
                     val uri = ReportProvider.uri(this, file)
                     val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_STREAM, uri)
-                        .putExtra(Intent.EXTRA_SUBJECT, "REGISTER link log").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        .putExtra(Intent.EXTRA_SUBJECT, "SimBridge link log").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     send.clipData = android.content.ClipData.newRawUri(file.name, uri)
                     startActivity(Intent.createChooser(send, getString(R.string.link_log)))
                 }
             }
             .setNeutralButton(R.string.action_copy) { _, _ ->
                 getSystemService(android.content.ClipboardManager::class.java)
-                    .setPrimaryClip(android.content.ClipData.newPlainText("REGISTER link log", text))
+                    .setPrimaryClip(android.content.ClipData.newPlainText("SimBridge link log", text))
                 Toast.makeText(this, R.string.copied, Toast.LENGTH_SHORT).show()
             }
             .setNegativeButton(android.R.string.cancel, null)

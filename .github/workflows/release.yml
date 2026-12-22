@@ -1,7 +1,7 @@
 # Builds and publishes a GitHub Release when a version tag (v1.2.3, v1.2.3-rc.1) is pushed: Android APKs of the A54
 # app and the Android client, an unsigned iPhone app (.ipa) for sideloading tools that re-sign, SHA256SUMS and build
 # provenance attestations, and altstore.json (an AltStore / SideStore source for the IPA, tools/altstore-source.py).
-# REGISTER: "Run workflow" on main needs no tag: the version comes from the VERSION file and the tag v<VERSION> is
+# SimBridge: "Run workflow" on main needs no tag: the version comes from the VERSION file and the tag v<VERSION> is
 # created with the release.
 name: Release
 on:
@@ -102,17 +102,21 @@ jobs:
         run: >
           ./gradlew --console=plain
           :core:testDebugUnitTest :app:testDebugUnitTest :helper:testDebugUnitTest :client:testDebugUnitTest
-          :app:assembleRelease :client:assembleRelease
+      - name: Updates come from this repository
+        run: grep -rl 'cy33r/REGISTER' android ios --include=*.kt --include=*.swift | grep -v /test/ | xargs sed -i.bak "s#cy33r/REGISTER#$GITHUB_REPOSITORY#g"
+      - name: Release builds
+        working-directory: android
+        run: ./gradlew --console=plain :app:assembleRelease :client:assembleRelease
       - name: Name the APKs
         env:
           VERSION: ${{ needs.check.outputs.version }}
           SUFFIX: ${{ steps.key.outputs.suffix }}
         run: |
           mkdir -p dist
-          cp android/app/build/outputs/apk/release/app-release.apk "dist/REGISTER-Android-$VERSION$SUFFIX.apk"
-          cp android/client/build/outputs/apk/release/client-release.apk "dist/REGISTER-Client-$VERSION$SUFFIX.apk"
+          cp android/app/build/outputs/apk/release/app-release.apk "dist/SimBridge-Android-$VERSION$SUFFIX.apk"
+          cp android/client/build/outputs/apk/release/client-release.apk "dist/SimBridge-Client-$VERSION$SUFFIX.apk"
           aapt2=$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort | tail -1)
-          "$aapt2" dump badging "dist/REGISTER-Android-$VERSION$SUFFIX.apk" | head -1
+          "$aapt2" dump badging "dist/SimBridge-Android-$VERSION$SUFFIX.apk" | head -1
           rm -f "$RUNNER_TEMP/release.jks"
       - uses: actions/upload-artifact@v7
         with:
@@ -123,7 +127,7 @@ jobs:
   apple:
     name: iPhone app (unsigned) and Swift package
     needs: check
-    # REGISTER: Apple silicon by default; Intel (2026-11-30, when Apple silicon was full) can be picked in Run workflow.
+    # SimBridge: Apple silicon by default; Intel (2026-11-30, when Apple silicon was full) can be picked in Run workflow.
     runs-on: ${{ github.event.inputs.mac || 'macos-15' }}
     timeout-minutes: 80
     steps:
@@ -142,6 +146,8 @@ jobs:
           echo "DEVELOPER_DIR=$x/Contents/Developer" >> "$GITHUB_ENV"
       - name: XcodeGen
         run: brew install xcodegen && cd ios && xcodegen generate --quiet
+      - name: Updates come from this repository
+        run: grep -rl 'cy33r/REGISTER' android ios --include=*.kt --include=*.swift | grep -v /test/ | xargs sed -i.bak "s#cy33r/REGISTER#$GITHUB_REPOSITORY#g"
       - name: iPhone app (Release, unsigned)
         working-directory: ios
         run: >
@@ -158,7 +164,7 @@ jobs:
           [ "${sdk%%.*}" -ge 26 ] || { echo "Built with the iOS $sdk SDK: iOS 26 and 27 would show the old look"; exit 1; }
           mkdir -p work/Payload dist
           cp -R "$app" work/Payload/
-          (cd work && zip -qry "../dist/REGISTER-iPhone-$VERSION-unsigned.ipa" Payload)
+          (cd work && zip -qry "../dist/SimBridge-iPhone-$VERSION-unsigned.ipa" Payload)
       - uses: actions/upload-artifact@v7
         with:
           name: ios
@@ -222,9 +228,9 @@ jobs:
             echo
             echo "| File | Install it on |"
             echo "| --- | --- |"
-            echo "| \`REGISTER-Android-$VERSION*.apk\` | **The Android phone with the SIM cards** (Android 10+). Everyone needs this one. |"
-            echo "| \`REGISTER-iPhone-$VERSION-unsigned.ipa\` | **Your iPhone or iPad** (iOS 16+). Sign and install it with Feather, Sideloadly, AltStore or SideStore. |"
-            echo "| \`REGISTER-Client-$VERSION*.apk\` | **A second Android phone** used instead of an iPhone (only if you have no iPhone). |"
+            echo "| \`SimBridge-Android-$VERSION*.apk\` | **The Android phone with the SIM cards** (Android 10+). Everyone needs this one. |"
+            echo "| \`SimBridge-iPhone-$VERSION-unsigned.ipa\` | **Your iPhone or iPad** (iOS 16+). Sign and install it with Feather, Sideloadly, AltStore or SideStore. |"
+            echo "| \`SimBridge-Client-$VERSION*.apk\` | **A second Android phone** used instead of an iPhone (only if you have no iPhone). |"
             echo
             echo "- **AltStore / SideStore source** (add it once, then install and update from the app):"
             echo "  \`https://github.com/${{ github.repository }}/releases/latest/download/altstore.json\`"
@@ -247,5 +253,5 @@ jobs:
             gh release upload "$TAG" dist/* --clobber
             gh release edit "$TAG" --notes-file notes.md
           else
-            gh release create "$TAG" dist/* --title "REGISTER $VERSION" --notes-file notes.md --target "$GITHUB_SHA" $flags
+            gh release create "$TAG" dist/* --title "SimBridge $VERSION" --notes-file notes.md --target "$GITHUB_SHA" $flags
           fi

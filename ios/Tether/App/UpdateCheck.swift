@@ -2,7 +2,7 @@ import Foundation
 import SwiftUI
 import UIKit
 
-/// REGISTER: looks up the newest stable release on GitHub (only api.github.com, only this project) and, when it is newer
+/// SimBridge: looks up the newest stable release on GitHub (only api.github.com, only this project) and, when it is newer
 /// than this app, offers its iPhone file. iOS does not let an app install itself: the file is downloaded in Safari and
 /// the user saves it and signs it with their own tool (Feather, SideStore, …).
 @MainActor
@@ -46,7 +46,7 @@ final class UpdateCheck: ObservableObject {
         do {
             var req = URLRequest(url: Self.latestAPI, timeoutInterval: 20)
             req.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-            req.setValue("REGISTER-iPhone", forHTTPHeaderField: "User-Agent")
+            req.setValue("SimBridge-iPhone", forHTTPHeaderField: "User-Agent")
             let (data, resp) = try await URLSession.shared.data(for: req)
             guard (resp as? HTTPURLResponse)?.statusCode == 200,
                   let json = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { state = .failed; return }

@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// REGISTER: a paragraph set right to left and justified, so every full line is the same width (SwiftUI's Text cannot
+/// SimBridge: a paragraph set right to left and justified, so every full line is the same width (SwiftUI's Text cannot
 /// justify). Vazirmatn at the footnote size, following Dynamic Type; used for section footers and longer notes.
 struct JustifiedText: UIViewRepresentable {
     let text: String
@@ -27,7 +27,7 @@ struct JustifiedText: UIViewRepresentable {
 
     func updateUIView(_ l: UILabel, context: Context) {
         let p = NSMutableParagraphStyle()
-        p.alignment = .justified
+        p.alignment = .natural
         p.baseWritingDirection = AppLang.isFa ? .rightToLeft : .leftToRight
         p.lineSpacing = 2
         let font = UIFontMetrics(forTextStyle: .footnote).scaledFont(for: AppFont.ui(size))

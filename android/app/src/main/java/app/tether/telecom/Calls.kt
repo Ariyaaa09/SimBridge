@@ -205,7 +205,7 @@ object CallRegistry {
             d.can(Call.Details.CAPABILITY_HOLD), d.disconnectCause?.let { CallTone.of(it.tone) }, alerting)
     }
 
-    /** REGISTER: answers a ringing call (never a guessed one for an unknown id); says what it did, for the link log. */
+    /** SimBridge: answers a ringing call (never a guessed one for an unknown id); says what it did, for the link log. */
     fun answer(cid: String): String {
         val c = table[cid] ?: return "no such call"
         val st = c.stateCompat()
@@ -323,7 +323,7 @@ class TetherInCallService : InCallService() {
 
     override fun onDestroy() {
         proximity.stop()
-        // REGISTER: no calls left to show (Telecom unbinds us then): never leave a call notification behind.
+        // SimBridge: no calls left to show (Telecom unbinds us then): never leave a call notification behind.
         runCatching { getSystemService(NotificationManager::class.java).cancel(NOTIF_CALL) }
         if (CallRegistry.service === this) CallRegistry.service = null
         super.onDestroy()

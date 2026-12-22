@@ -49,7 +49,7 @@ class LocalMutesTest {
             assertEquals("$m", LocalMutes.Plan.NONE, LocalMutes.manualPlan(Silence.QUALCOMM, m))
         }
         assertEquals("earpiece", LocalMutes.silent(LocalMutes.manualPlan(Silence.QUALCOMM, Memory.OK), ok = true))
-        // Samsung's Qualcomm models: no Samsung keys since 1.2.4 (#13); REGISTER mutes the mic with Qualcomm's Tx device
+        // Samsung's Qualcomm models: no Samsung keys since 1.2.4 (#13); SimBridge mutes the mic with Qualcomm's Tx device
         // mute, never with Android's mic mute (which mutes the whole Tx path there).
         assertTrue(LocalMutes.canMute(Silence.SAMSUNG_QUALCOMM))
         val sq = LocalMutes.manualPlan(Silence.SAMSUNG_QUALCOMM, null)
@@ -61,7 +61,7 @@ class LocalMutesTest {
         // Issue #13 / #25 (Galaxy A73 / A52s, SM7325): the far end heard itself through the open microphone. With the
         // in-call music injection Qualcomm's HAL mutes only the mic device; the A73's self-test heard telephony_tx at the
         // same level with the mute on. Only with the user's "Muted", and checked until it held once.
-        // REGISTER: Samsung's Qualcomm phones use the device mutes on every route (checked on the Galaxy A73).
+        // SimBridge: Samsung's Qualcomm phones use the device mutes on every route (checked on the Galaxy A73).
         assertTrue(LocalMutes.canMute(Silence.SAMSUNG_QUALCOMM, "intercept"))
         for (s in listOf(Silence.QUALCOMM)) {
             assertTrue("$s", LocalMutes.canMute(s, "telephony_tx"))
@@ -103,7 +103,7 @@ class LocalMutesTest {
     }
 
     @Test fun samsungQualcommAutoMutesWithTheTxDeviceMute() {
-        // REGISTER: on Samsung's Qualcomm phones (the Galaxy A73) Auto mutes the mic with Qualcomm's Tx device mute
+        // SimBridge: on Samsung's Qualcomm phones (the Galaxy A73) Auto mutes the mic with Qualcomm's Tx device mute
         // (verified on the owner's A73: "the uplink hears the iPhone with the phone's mic muted"), checked in the first
         // call; the original's Android mic mute (Telecom) is never used there.
         val first = LocalMutes.autoPlan(Silence.SAMSUNG_QUALCOMM, null, inject = "telephony_tx")
@@ -134,7 +134,7 @@ class LocalMutesTest {
         val a54 = LocalMutes.autoPlan(Silence.SAMSUNG, Memory.UNVERIFIED)
         assertTrue(a54.vendorMic); assertFalse(a54.check)
         assertEquals(LocalMutes.Plan.NONE, LocalMutes.autoPlan(Silence.MEDIATEK, Memory.UNVERIFIED))
-        assertTrue("REGISTER: the A73's Tx device mute is kept blind", LocalMutes.autoPlan(Silence.SAMSUNG_QUALCOMM, Memory.UNVERIFIED).vendorMic)
+        assertTrue("SimBridge: the A73's Tx device mute is kept blind", LocalMutes.autoPlan(Silence.SAMSUNG_QUALCOMM, Memory.UNVERIFIED).vendorMic)
         assertTrue(LocalMutes.keepWhenBlind(LocalMutes.autoPlan(Silence.SAMSUNG, null), Silence.SAMSUNG))
         assertFalse(LocalMutes.keepWhenBlind(LocalMutes.autoPlan(Silence.MEDIATEK, null), Silence.MEDIATEK))
         assertFalse("Android's mute is never trusted", LocalMutes.keepWhenBlind(LocalMutes.plan(Silence.OTHER, true, true), Silence.OTHER))

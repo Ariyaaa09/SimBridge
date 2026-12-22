@@ -15,7 +15,7 @@ class ReleaseTest {
         JSONObject().put("name", name).put("browser_download_url", url).put("size", size)
 
     private fun latest(tag: String = "v1.3.0", vararg assets: JSONObject = arrayOf(
-        asset("REGISTER-Android-1.3.0.apk"), asset("REGISTER-Client-1.3.0.apk"), asset("SHA256SUMS", size = 400))) =
+        asset("SimBridge-Android-1.3.0.apk"), asset("SimBridge-Client-1.3.0.apk"), asset("SHA256SUMS", size = 400))) =
         JSONObject().put("tag_name", tag).put("draft", false).put("prerelease", false).put("assets", JSONArray(assets.toList()))
 
     @Test fun versionCodeMatchesTheBuildScript() {
@@ -27,52 +27,52 @@ class ReleaseTest {
     }
 
     @Test fun picksThisAppsApkOnly() {
-        val gateway = Release.fromLatest(latest(), "REGISTER-Android", 1_020_999)!!
+        val gateway = Release.fromLatest(latest(), "SimBridge-Android", 1_020_999)!!
         assertEquals("1.3.0", gateway.version)
         assertEquals(1_030_099L, gateway.versionCode)
-        assertEquals("$base/REGISTER-Android-1.3.0.apk", gateway.apkUrl)
+        assertEquals("$base/SimBridge-Android-1.3.0.apk", gateway.apkUrl)
         assertEquals("$base/SHA256SUMS", gateway.sumsUrl)
-        assertEquals("REGISTER-Client-1.3.0.apk", Release.fromLatest(latest(), "REGISTER-Client", 0)!!.apkName)
+        assertEquals("SimBridge-Client-1.3.0.apk", Release.fromLatest(latest(), "SimBridge-Client", 0)!!.apkName)
     }
 
     @Test fun upToDateOrNewerIsNoUpdate() {
-        assertNull(Release.fromLatest(latest(), "REGISTER-Android", 1_030_099))
-        assertNull(Release.fromLatest(latest(), "REGISTER-Android", 1_030_101))
+        assertNull(Release.fromLatest(latest(), "SimBridge-Android", 1_030_099))
+        assertNull(Release.fromLatest(latest(), "SimBridge-Android", 1_030_101))
     }
 
     @Test fun aStableReleaseUpdatesItsReleaseCandidate() {
         // 1.3.0-rc.2 has versionCode 1030002 (build.gradle.kts), below the release's 1030099.
-        assertEquals("1.3.0", Release.fromLatest(latest(), "REGISTER-Android", 1_030_002)!!.version)
+        assertEquals("1.3.0", Release.fromLatest(latest(), "SimBridge-Android", 1_030_002)!!.version)
     }
 
     @Test fun refusesPrereleasesDraftsAndOtherTags() {
         for (json in listOf(latest().put("prerelease", true), latest().put("draft", true), latest(tag = "v1.3.0-rc.1"),
             latest(tag = "nightly"))) {
-            assertThrows(UpdateError::class.java) { Release.fromLatest(json, "REGISTER-Android", 0) }
+            assertThrows(UpdateError::class.java) { Release.fromLatest(json, "SimBridge-Android", 0) }
         }
     }
 
     @Test fun neverOffersADebugSignedBuildOrAFileFromElsewhere() {
         val sums = asset("SHA256SUMS", size = 400)
         for (apk in listOf(
-            asset("REGISTER-Android-1.3.0-debug-signed.apk"),                                         // CI build without the release key
-            asset("REGISTER-Android-1.3.0.apk", url = "https://example.com/REGISTER-Android-1.3.0.apk"),     // another host
-            asset("REGISTER-Android-1.3.0.apk", url = base.replace("cy33r", "someone") + "/REGISTER-Android-1.3.0.apk"),   // a fork
-            asset("REGISTER-Android-1.3.0.apk", size = 0),
+            asset("SimBridge-Android-1.3.0-debug-signed.apk"),                                         // CI build without the release key
+            asset("SimBridge-Android-1.3.0.apk", url = "https://example.com/SimBridge-Android-1.3.0.apk"),     // another host
+            asset("SimBridge-Android-1.3.0.apk", url = base.replace("cy33r", "someone") + "/SimBridge-Android-1.3.0.apk"),   // a fork
+            asset("SimBridge-Android-1.3.0.apk", size = 0),
         )) {
-            assertThrows(UpdateError::class.java) { Release.fromLatest(latest("v1.3.0", apk, sums), "REGISTER-Android", 0) }
+            assertThrows(UpdateError::class.java) { Release.fromLatest(latest("v1.3.0", apk, sums), "SimBridge-Android", 0) }
         }
         // No SHA256SUMS: nothing to check against, so no update.
-        assertThrows(UpdateError::class.java) { Release.fromLatest(latest("v1.3.0", asset("REGISTER-Android-1.3.0.apk")), "REGISTER-Android", 0) }
+        assertThrows(UpdateError::class.java) { Release.fromLatest(latest("v1.3.0", asset("SimBridge-Android-1.3.0.apk")), "SimBridge-Android", 0) }
     }
 
     @Test fun readsTheSumThatSha256sumWrote() {
         val a = "a".repeat(64)
         val b = "B".repeat(64)
-        val sums = "$a  REGISTER-iPhone-1.3.0-unsigned.ipa\r\n$b *REGISTER-Android-1.3.0.apk\n${"c".repeat(64)}  REGISTER-Client-1.3.0.apk\n"
-        assertEquals("b".repeat(64), Release.sumFor(sums, "REGISTER-Android-1.3.0.apk"))
-        assertEquals("c".repeat(64), Release.sumFor(sums, "REGISTER-Client-1.3.0.apk"))
-        assertNull(Release.sumFor(sums, "REGISTER-Android-1.3.1.apk"))
-        assertNull(Release.sumFor("${"d".repeat(63)}  REGISTER-Android-1.3.0.apk", "REGISTER-Android-1.3.0.apk"))
+        val sums = "$a  SimBridge-iPhone-1.3.0-unsigned.ipa\r\n$b *SimBridge-Android-1.3.0.apk\n${"c".repeat(64)}  SimBridge-Client-1.3.0.apk\n"
+        assertEquals("b".repeat(64), Release.sumFor(sums, "SimBridge-Android-1.3.0.apk"))
+        assertEquals("c".repeat(64), Release.sumFor(sums, "SimBridge-Client-1.3.0.apk"))
+        assertNull(Release.sumFor(sums, "SimBridge-Android-1.3.1.apk"))
+        assertNull(Release.sumFor("${"d".repeat(63)}  SimBridge-Android-1.3.0.apk", "SimBridge-Android-1.3.0.apk"))
     }
 }

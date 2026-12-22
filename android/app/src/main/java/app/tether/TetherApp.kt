@@ -25,7 +25,7 @@ class TetherApp : Application() {
     val prefs by lazy { getSharedPreferences("app", Context.MODE_PRIVATE) }
 
     /**
-     * REGISTER: the reasons Android recorded for this app's earlier ends that were not logged yet. For a freeze (ANR)
+     * SimBridge: the reasons Android recorded for this app's earlier ends that were not logged yet. For a freeze (ANR)
      * the main thread's stack from Android's trace says what it was waiting for.
      */
     @android.annotation.TargetApi(30)
@@ -71,10 +71,10 @@ class TetherApp : Application() {
     override fun onCreate() {
         app.tether.ui.UiPrefs.init(this)
         super.onCreate()
-        // REGISTER: a call notification left by a process that ended mid-call goes; a call still on gets a new one as
+        // SimBridge: a call notification left by a process that ended mid-call goes; a call still on gets a new one as
         // soon as Telecom binds the call service again.
         runCatching { getSystemService(android.app.NotificationManager::class.java).cancel(app.tether.telecom.TetherInCallService.NOTIF_CALL) }
-        // REGISTER: a crash leaves its cause in the link log (and so in problem reports) before Android ends the app.
+        // SimBridge: a crash leaves its cause in the link log (and so in problem reports) before Android ends the app.
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { t, e ->
             runCatching {
@@ -84,7 +84,7 @@ class TetherApp : Application() {
             }
             previous?.uncaughtException(t, e)
         }
-        // REGISTER: why Android ended the last run (a freeze "isn't responding", a crash, a kill), into the link log.
+        // SimBridge: why Android ended the last run (a freeze "isn't responding", a crash, a kill), into the link log.
         if (android.os.Build.VERSION.SDK_INT >= 30) Thread({ runCatching { logExitReasons() } }, "exit-reasons").start()
         keys = Keys(this)
         sms = SmsRepo(this)

@@ -251,7 +251,7 @@ final class CallAudio: @unchecked Sendable {
     /// Our ringback should sound now (the far end rings, or the fallback, and nothing audible from the far end yet).
     var ringbackAudible: Bool { let now = Self.ringClockNow(); return flags { ringGate.plays(now: now) } }
 
-    /// REGISTER: when this app last set the session's category itself. A route change with reason .categoryChange soon
+    /// SimBridge: when this app last set the session's category itself. A route change with reason .categoryChange soon
     /// after it is ours and may drop the speaker override; one at another time is iOS following the user's own choice
     /// (the call screen's speaker button), which must not be undone.
     nonisolated(unsafe) static var categorySetAt: Date = .distantPast

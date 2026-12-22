@@ -89,7 +89,7 @@ final class AppModel {
 
     private(set) var linkState: TetherLink.State = .unpaired
 
-    /// REGISTER: the link's signal (RSSI, dBm, smoothed) and whether it is weak enough that calls may break up.
+    /// SimBridge: the link's signal (RSSI, dBm, smoothed) and whether it is weak enough that calls may break up.
     private(set) var signalDbm: Int?
     private(set) var weakSignal = false
     /// Since when the paired link has been down (nil while connected): the banner waits a few seconds before saying so.
@@ -224,7 +224,7 @@ final class AppModel {
     }
 
     var isPaired: Bool { identity.peerKey != nil || AppModel.demoLinked }
-    var peerName: String { peerNameRaw.uppercased() }   // REGISTER: shown in capitals
+    var peerName: String { peerNameRaw.uppercased() }   // SimBridge: shown in capitals
     /// The name as the Android phone sent it (problem reports redact this exact text).
     var peerNameRaw: String { identity.peerName ?? "Android" }
 
@@ -278,11 +278,11 @@ final class AppModel {
         guard !data.recents.isEmpty else { return }
         let top = data.recents.map(\.id).max() ?? 0
         if (data.recentsSeenUpTo ?? -1) < top { data.recentsSeenUpTo = top; persist(); Notifications.shared.updateBadge(unreadTotal + missedCount) }
-        // REGISTER: Recents seen: the missed-call notifications go too.
+        // SimBridge: Recents seen: the missed-call notifications go too.
         Notifications.shared.clearMissedCalls()
     }
 
-    /// REGISTER: a conversation's notifications, by its thread and by each of its messages (a communication
+    /// SimBridge: a conversation's notifications, by its thread and by each of its messages (a communication
     /// notification can carry another thread identifier).
     func clearNotifications(thread: Int64) {
         Notifications.shared.clearSms(thread: thread)
@@ -298,7 +298,7 @@ final class AppModel {
     }
 
     func markRead(thread: Int64) {
-        // REGISTER: read here, so its notifications leave Notification Centre (they stayed until opened one by one).
+        // SimBridge: read here, so its notifications leave Notification Centre (they stayed until opened one by one).
         clearNotifications(thread: thread)
         let newest = data.sms.filter { $0.thread == thread }.map(\.id).max() ?? 0
         if (data.readUpTo[thread] ?? 0) < newest {
@@ -797,7 +797,7 @@ final class AppModel {
         linkState = s
         if s.isConnected { linkDownSince = nil } else if wasConnected || linkDownSince == nil { linkDownSince = Date() }
         if !s.isConnected { signalDbm = nil; weakSignal = false }
-        // REGISTER: "away from the Android phone" (and "back in range") notifications.
+        // SimBridge: "away from the Android phone" (and "back in range") notifications.
         if wasConnected && !s.isConnected { AwayAlert.shared.linkDown(true, state: s) }
         if s.isConnected { AwayAlert.shared.linkDown(false, state: s) }
         AppEvents.shared.add("link state: \(s.reportName)")
@@ -809,7 +809,7 @@ final class AppModel {
             lastError = nil
             requestSync()
             flushOutbox()
-            // REGISTER: also on every reconnect (often in the background, never seeing the app opened): if iOS's call
+            // SimBridge: also on every reconnect (often in the background, never seeing the app opened): if iOS's call
             // service restarted meanwhile, our CallKit provider is set up again before the next call rings; with a
             // dead provider the red Decline did nothing and the call kept ringing.
             calls.checkCallKit()

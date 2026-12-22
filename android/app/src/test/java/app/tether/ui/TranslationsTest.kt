@@ -29,7 +29,7 @@ class TranslationsTest {
         }
     }
 
-    /** REGISTER: English is in capitals; a capital conversion (%1$D) crashes String.format. */
+    /** SimBridge: English is in capitals; a capital conversion (%1$D) crashes String.format. */
     @Test fun noCapitalPlaceholders() {
         for (dir in listOf("values", "values-fa")) for ((key, text) in strings(dir))
             assertTrue("$dir/$key: $text", !Regex("""%(?:\d+\$)?[-#+ 0,(]*\d*[A-Z]""").containsMatchIn(text))

@@ -100,7 +100,7 @@ final class Notifications: NSObject, UNUserNotificationCenterDelegate {
         center.add(UNNotificationRequest(identifier: "missed-\(c.id)", content: content, trigger: nil))
     }
 
-    /// REGISTER: the Android phone's battery is low (it carries the SIM: when it dies, calls stop).
+    /// SimBridge: the Android phone's battery is low (it carries the SIM: when it dies, calls stop).
     func showLowBattery(_ level: Int) {
         let content = UNMutableNotificationContent()
         content.title = String(localized: "Android phone battery low")
@@ -118,7 +118,7 @@ final class Notifications: NSObject, UNUserNotificationCenterDelegate {
         }
     }
 
-    /// REGISTER: removes the missed-call notifications (Recents was opened).
+    /// SimBridge: removes the missed-call notifications (Recents was opened).
     func clearMissedCalls() {
         center.getDeliveredNotifications { [center] list in
             let ids = list.map(\.request.identifier).filter { $0.hasPrefix("missed-") }
@@ -209,7 +209,7 @@ enum AvatarImage {
 }
 
 
-/// REGISTER: alerts at the chosen level (20 % by default, off with 0) and every 5 % below it, while not charging.
+/// SimBridge: alerts at the chosen level (20 % by default, off with 0) and every 5 % below it, while not charging.
 @MainActor
 final class BatteryAlert: ObservableObject {
     static let shared = BatteryAlert()
@@ -232,7 +232,7 @@ final class BatteryAlert: ObservableObject {
     }
 }
 
-/// REGISTER: tells you when you walk away from the Android phone, at any time (not only in a call): a weak-signal
+/// SimBridge: tells you when you walk away from the Android phone, at any time (not only in a call): a weak-signal
 /// warning, "out of range" when the link stays down for 30 s, and "back in range" after that. On by default; at most
 /// one warning every 5 minutes. The out-of-range one is scheduled with a 30 s trigger the moment the link drops, so it
 /// comes even while iOS keeps the app suspended, and is withdrawn if the link comes back first.

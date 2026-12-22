@@ -97,19 +97,6 @@ struct MessagesView: View {
                         .accessibilityIdentifier("searchHit.\(m.id)")
                     }
                 } else {
-                    // Many unread texts (an SMS app's backlog): Read All in plain sight, not only in the Edit menu.
-                    if !selecting && model.unreadTotal > 0 {
-                        HStack {
-                            Label("\(model.unreadTotal) unread", systemImage: "envelope.badge")
-                                .font(.subheadline).foregroundStyle(.secondary)
-                                .accessibilityIdentifier("messages.unreadCount")
-                            Spacer()
-                            Button("Read All") { confirmReadAll = true }
-                                .buttonStyle(.borderless)
-                                .font(.subheadline.weight(.semibold))
-                                .accessibilityIdentifier("messages.readAllRow")
-                        }
-                    }
                     ForEach(visibleConversations) { c in
                         NavigationLink(value: c.thread) { ConversationRow(conversation: c) }
                             .accessibilityIdentifier("conversation.\(c.thread)")
@@ -197,7 +184,7 @@ struct MessagesView: View {
                             }
                         } label: { Text("Edit") }
                         .accessibilityIdentifier("messages.edit")
-                        // REGISTER: starred texts.
+                        // SimBridge: starred texts.
                         NavigationLink { StarredView { t in path = [t] } } label: { Image(systemName: "star") }
                             .accessibilityLabel(Text("Starred"))
                         }
@@ -385,7 +372,7 @@ struct ThreadView: View {
         finishSelecting()
     }
 
-    /// REGISTER: how many of the newest texts the transcript shows (more with "Earlier messages").
+    /// SimBridge: how many of the newest texts the transcript shows (more with "Earlier messages").
     private static let page = 250
     @State private var limit = ThreadView.page
 
@@ -398,7 +385,7 @@ struct ThreadView: View {
         let name = model.displayName(address)
         // In the transcript's order, of the bubbles shown (reaction texts folded into one are not); a message deleted
         // meanwhile is no longer selected.
-        // REGISTER: the newest `limit` texts; "Earlier messages" shows more. A very long conversation (a bank's, with
+        // SimBridge: the newest `limit` texts; "Earlier messages" shows more. A very long conversation (a bank's, with
         // thousands) as one plain stack is slow to lay out, and as a lazy one it sometimes drew nothing at all.
         let window = Array(reacted.messages.suffix(limit))
         let hidden = reacted.messages.count - window.count
@@ -407,7 +394,7 @@ struct ThreadView: View {
         let allChosen = !shown.isEmpty && chosen.count == shown.count
         ScrollViewReader { proxy in
             ScrollView {
-                // REGISTER: a plain stack for ordinary conversations. A lazy one, anchored at the bottom, sometimes drew
+                // SimBridge: a plain stack for ordinary conversations. A lazy one, anchored at the bottom, sometimes drew
                 // nothing at all for long texts (a bank's) until the screen was opened again (iOS 17/18).
                 TranscriptStack(lazy: false) {
                     if hidden > 0, let first = window.first {
@@ -812,7 +799,7 @@ struct Bubble: View {
     @ViewBuilder private func menu(_ p: ParsedMessage) -> some View {
         Button { UIPasteboard.general.string = message.body } label: { Label("Copy", systemImage: "doc.on.doc") }
             .onAppear { hideKeyboard() }
-        // REGISTER: starred texts, kept on this iPhone only.
+        // SimBridge: starred texts, kept on this iPhone only.
         if Starred.shared.ids.contains(message.id) {
             Button { Starred.shared.toggle(message.id) } label: { Label("Unstar", systemImage: "star.slash") }
         } else {
@@ -967,7 +954,7 @@ private struct ReactionBadge: View {
     }
 }
 
-/// REGISTER: a new message, laid out like Messages: "To:" at the top (a contact shows as a chip), suggestions with
+/// SimBridge: a new message, laid out like Messages: "To:" at the top (a contact shows as a chip), suggestions with
 /// their pictures, recent conversations to pick from, and the same composer as in a conversation (stickers, SIM, send).
 struct ComposeView: View {
     @Environment(\.appModel) private var model
@@ -1090,9 +1077,10 @@ struct ComposeView: View {
         HStack(alignment: .bottom, spacing: 8) {
             SimPicker(sub: Binding(get: { sub }, set: { sub = $0; simPicked = true })).padding(.bottom, 3)
             Button { field = nil; stickers = true } label: {
-                Image(systemName: "face.smiling").font(.system(size: 22)).foregroundStyle(.secondary)
+                Image(systemName: "face.smiling").font(.system(size: 19, weight: .medium)).foregroundStyle(.secondary)
+                    .frame(width: 34, height: 34).background(Color(.systemGray5), in: Circle())
             }
-            .padding(.bottom, 6)
+            .padding(.bottom, 1)
             .accessibilityLabel(Text("Stickers"))
             HStack(alignment: .bottom, spacing: 4) {
                 TextField("Text Message · SMS", text: $text, axis: .vertical)
@@ -1155,7 +1143,7 @@ private struct TranscriptStack<Content: View>: View {
 }
 
 
-/// REGISTER: "stickers" for texts. An SMS carries only text, so a sticker is an emoji sent as a normal SMS and drawn
+/// SimBridge: "stickers" for texts. An SMS carries only text, so a sticker is an emoji sent as a normal SMS and drawn
 /// large on both iPhones and in Messages-style apps.
 enum Stickers {
     static let all: [String] = [
@@ -1213,7 +1201,7 @@ private extension View {
 }
 
 
-/// REGISTER: starred texts (message ids), kept on this iPhone only.
+/// SimBridge: starred texts (message ids), kept on this iPhone only.
 @MainActor
 final class Starred: ObservableObject {
     static let shared = Starred()
@@ -1299,12 +1287,13 @@ struct ThreadComposer: View {
             SimPicker(sub: $sub)
                 .padding(.bottom, 3)
             Button { focused.wrappedValue = false; stickers = true } label: {
-                Image(systemName: "face.smiling").font(.system(size: 22)).foregroundStyle(.secondary)
+                Image(systemName: "face.smiling").font(.system(size: 19, weight: .medium)).foregroundStyle(.secondary)
+                    .frame(width: 34, height: 34).background(Color(.systemGray5), in: Circle())
             }
-            .padding(.bottom, 6)
+            .padding(.bottom, 1)
             .accessibilityLabel(Text("Stickers"))
             .sheet(isPresented: $stickers) {
-                // REGISTER: a sticker goes into the text being written and is sent with it (not as a text of its own).
+                // SimBridge: a sticker goes into the text being written and is sent with it (not as a text of its own).
                 StickerPicker { e in stickers = false; text += e }
                     .presentationDetentsCompat()
             }

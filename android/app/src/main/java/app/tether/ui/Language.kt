@@ -4,7 +4,7 @@ import android.content.Context
 import java.util.Locale
 
 /**
- * The original's language settings, kept so its screens build: REGISTER's own choice ([UiPrefs], Persian or English in
+ * The original's language settings, kept so its screens build: SimBridge's own choice ([UiPrefs], Persian or English in
  * capitals) is the only one, so both always agree.
  */
 object Language {

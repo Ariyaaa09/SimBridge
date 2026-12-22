@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 import ObjectiveC
 
-/// REGISTER: the app's own language (Persian or English in capitals) and look (like the phone, light or dark), chosen
+/// SimBridge: the app's own language (Persian or English in capitals) and look (like the phone, light or dark), chosen
 /// inside the app and applied at once, whatever the iPhone's own language and appearance are.
 enum AppLang: String, CaseIterable, Identifiable {
     case fa, en
@@ -100,7 +100,7 @@ struct AppearanceSection: View {
 
 
 extension View {
-    /// REGISTER: the app's direction comes from its language (UIKit, from the next launch). Only a language switched
+    /// SimBridge: the app's direction comes from its language (UIKit, from the next launch). Only a language switched
     /// during this run is applied through SwiftUI: setting the same direction again cut the lists' separators short.
     @ViewBuilder func directionIfSwitched(_ d: LayoutDirection) -> some View {
         let system: LayoutDirection = UIApplication.shared.userInterfaceLayoutDirection == .rightToLeft ? .rightToLeft : .leftToRight

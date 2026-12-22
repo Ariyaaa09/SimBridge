@@ -12,6 +12,7 @@ struct ContactsView: View {
 
     @ViewBuilder private var bodyContent: some View {
         NavigationStack {
+            ScrollViewReader { scroller in
             List {
                 // Favourites first, as in the Phone app (the Android phone's starred contacts).
                 if search.isEmpty && !model.favourites.isEmpty {
@@ -19,23 +20,24 @@ struct ContactsView: View {
                         ForEach(model.favourites) { c in FavouriteRow(contact: c) }
                     }
                 }
-                Section(search.isEmpty && !model.favourites.isEmpty ? "All Contacts" : "") {
-                    ForEach(filtered) { c in
-                        NavigationLink {
-                            ContactDetailView(contact: c)
-                        } label: {
-                            HStack(spacing: 12) {
-                                Avatar(name: c.name, photo: c.photo, size: 36)
-                                Text(c.name)
-                                if c.starred { Image(systemName: "star.fill").font(.v(.caption2)).foregroundStyle(.yellow) }
-                            }
+                // A section per first letter, as in Contacts.
+                ForEach(letters, id: \.letter) { group in
+                    Section {
+                        ForEach(group.contacts) { c in
+                            NavigationLink { ContactDetailView(contact: c) } label: { Text(c.name) }
+                                .accessibilityIdentifier("contact.\(c.id)")
                         }
-                        .accessibilityIdentifier("contact.\(c.id)")
+                    } header: {
+                        Text(verbatim: group.letter)
                     }
+                    .id(group.letter)
                 }
             }
             .listStyle(.plain)
             .accessibilityIdentifier("contacts.list")
+            .overlay(alignment: .trailing) {
+                if search.isEmpty && letters.count > 5 { LetterIndex(letters: letters.map(\.letter)) { scroller.scrollTo($0, anchor: .top) } }
+            }
             .overlay {
                 if model.data.contacts.isEmpty { EmptyStateView("No contacts", systemImage: "person.crop.circle") }
             }
@@ -58,7 +60,21 @@ struct ContactsView: View {
             #if DEBUG
             .onAppear { if ProcessInfo.processInfo.arguments.contains("-TetherDemoImport") { importing = true } }   // screenshots
             #endif
+            }
         }
+    }
+
+    /// The contacts by first letter: letters in the language's order, anything else under "#" at the end.
+    private struct LetterGroup { let letter: String; let contacts: [Contact] }
+    private var letters: [LetterGroup] {
+        let groups = Dictionary(grouping: filtered) { c -> String in
+            guard let ch = c.name.trimmingCharacters(in: .whitespaces).first, ch.isLetter else { return "#" }
+            return String(ch).folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Fa.locale).uppercased()
+        }
+        return groups.keys.sorted { a, b in
+            if a == "#" || b == "#" { return b == "#" && a != "#" }
+            return a.compare(b, locale: Fa.locale) == .orderedAscending
+        }.map { LetterGroup(letter: $0, contacts: groups[$0] ?? []) }
     }
 
     private var filtered: [Contact] {
@@ -66,6 +82,34 @@ struct ContactsView: View {
         return model.data.contacts.filter { c in
             SearchText.matches(search, names: [c.name] + c.emails, numbers: c.phones.map(\.n))
         }
+    }
+}
+
+/// The letters down the side of the list: tap or slide to jump.
+private struct LetterIndex: View {
+    let letters: [String]
+    let jump: (String) -> Void
+    @State private var current: String?
+    private let row: CGFloat = 14
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(letters, id: \.self) { l in
+                Text(verbatim: l).font(.system(size: 11, weight: .semibold)).frame(width: 18, height: row)
+            }
+        }
+        .foregroundStyle(Color.accentColor)
+        .contentShape(Rectangle())
+        .gesture(DragGesture(minimumDistance: 0)
+            .onChanged { v in
+                let l = letters[min(max(Int(v.location.y / row), 0), letters.count - 1)]
+                guard l != current else { return }
+                current = l
+                UISelectionFeedbackGenerator().selectionChanged()
+                jump(l)
+            }
+            .onEnded { _ in current = nil })
+        .accessibilityHidden(true)
     }
 }
 
@@ -109,7 +153,10 @@ struct ContactDetailView: View {
     @State private var editing = false
     @State private var confirmBlock = false
 
-    init(contact: Contact) { original = contact }
+    /// Closes the sheet the card is shown in, before a call or a conversation opens.
+    private let leave: () -> Void
+
+    init(contact: Contact, leave: @escaping () -> Void = {}) { original = contact; self.leave = leave }
     private var contact: Contact { model.data.contacts.first { $0.id == original.id } ?? original }
 
     var body: some View { WithPerceptionTracking { bodyContent } }
@@ -117,11 +164,21 @@ struct ContactDetailView: View {
     @ViewBuilder private var bodyContent: some View {
         List {
             Section {
-                VStack(spacing: 10) {
-                    Avatar(name: contact.name, photo: contact.photo, size: 96)
-                    Text(contact.name).font(.v(.title2).weight(.semibold))
+                VStack(spacing: 14) {
+                    Avatar(name: contact.name, photo: contact.photo, size: 100)
+                    Text(contact.name).font(.v(.title).weight(.semibold)).multilineTextAlignment(.center)
+                    HStack(spacing: 10) {
+                        if let p = contact.phones.first {
+                            CardAction(title: "Message", icon: "message.fill") { openThread(p.n) }
+                            CardAction(title: "Call", icon: "phone.fill") { leave(); model.call(p.n, rememberedFor: p.n) }
+                        }
+                        if let e = contact.emails.first, let url = URL(string: "mailto:\(e)") {
+                            CardAction(title: "Email", icon: "envelope.fill") { UIApplication.shared.open(url) }
+                        }
+                    }
                 }
                 .frame(maxWidth: .infinity)
+                .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
             }
             Section {
@@ -137,7 +194,7 @@ struct ContactDetailView: View {
                         }
                         Spacer()
                         Button { openThread(p.n) } label: { Image(systemName: "message.fill").accessibilityLabel(Text("Message")) }.buttonStyle(.borderless)
-                        Button { model.call(p.n, rememberedFor: p.n) } label: { Image(systemName: "phone.fill").accessibilityLabel(Text("Call")) }
+                        Button { leave(); model.call(p.n, rememberedFor: p.n) } label: { Image(systemName: "phone.fill").accessibilityLabel(Text("Call")) }
                             .buttonStyle(.borderless).padding(.leading, 12)
                     }
                 }
@@ -190,19 +247,18 @@ struct ContactDetailView: View {
     }
 
     private func openThread(_ number: String) {
-        if let t = model.thread(for: number) {
-            Router.shared.open(thread: t)
-        } else {
-            Router.shared.compose(to: number)   // no conversation yet: a new message to this number
-        }
+        leave()
+        Router.shared.write(to: number)
     }
 }
 
 struct AddContactView: View {
+    init(phone: String = "") { _phone = State(initialValue: phone) }
+
     @Environment(\.appModel) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
-    @State private var phone = ""
+    @State private var phone: String
     @State private var type = "mobile"
     @State private var email = ""
 

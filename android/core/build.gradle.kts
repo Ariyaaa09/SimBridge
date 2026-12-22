@@ -65,7 +65,7 @@ publishing {
                 url.set("https://github.com/cy33r/REGISTER")
                 licenses { license { name.set("MIT"); url.set("https://opensource.org/licenses/MIT") } }
                 scm { url.set("https://github.com/cy33r/REGISTER"); connection.set("scm:git:https://github.com/cy33r/REGISTER.git") }
-                developers { developer { name.set("REGISTER"); url.set("https://github.com/cy33r/REGISTER") } }
+                developers { developer { name.set("SimBridge"); url.set("https://github.com/cy33r/REGISTER") } }
             }
         }
     }

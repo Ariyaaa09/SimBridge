@@ -114,6 +114,11 @@ final class Router {
 
     /// A number to write to (from a bubble's phone-number menu).
     var composeTo: String?
+    /// The conversation with a number, or a new message to it.
+    func write(to number: String) {
+        if let t = AppModel.shared.thread(for: number) { tab = .messages; openThread = t } else { compose(to: number) }
+    }
+
     func compose(to number: String) {
         tab = .messages
         composeTo = number
@@ -128,7 +133,7 @@ struct TetherApp: App {
     @AppStorage(AppLang.key) private var lang = AppLang.fa.rawValue
     @AppStorage(AppTheme.key) private var theme = AppTheme.system.rawValue
 
-    init() { AppLang.install(); AppFont.applyAppearance() }
+    init() { AppLang.install() }
 
     var body: some Scene {
         WindowGroup {

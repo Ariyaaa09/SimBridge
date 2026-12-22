@@ -144,6 +144,10 @@ extension AppModel {
                 callScreen?.state = "ended"; callScreen?.incoming = false; callScreen?.connectedAt = nil; callScreen?.endTone = tone
             }
             showCallScreen = !args.contains("-TetherDemoBanner")
+            if showCallScreen {   // a slow Simulator: as a real call does, once the app is up
+                showCallScreen = false
+                DispatchQueue.main.asyncAfter(deadline: .now() + 3) { self.showCallScreen = true }
+            }
             if args.contains("-TetherDemoRoutes") {   // the audio menu with a headset and a car (no Bluetooth in the simulator)
                 callScreen?.routes = AudioRoutes.options(inputs: [
                     RoutePort(type: "BluetoothHFP", uid: "00:11:22:33:44:55-tsco", name: "Headset"),

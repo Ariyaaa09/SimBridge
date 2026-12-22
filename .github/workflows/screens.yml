@@ -44,9 +44,7 @@ jobs:
             xcrun simctl launch "$dev" "$id" -TetherDemo -TetherDemoQuiet -TetherDemoLinked "$@" -AppleLanguages '(en)' -AppleLocale en_US
             sleep 25; xcrun simctl io "$dev" screenshot "out/$n.png"; }
           shot warmup -TetherDemoRecents
-          shot calls -TetherDemoRecents
-          shot contacts -TetherDemoContacts
-          shot card -TetherDemoCard
+          shot card -TetherDemoRecents -TetherDemoCard
           pid=$(xcrun simctl spawn "$dev" launchctl list | grep "$id" | awk '{print $1}'); echo "card pid $pid"
           sample "$pid" 3 -file out/card-sample.txt || true
           sleep 25; xcrun simctl io "$dev" screenshot out/card2.png

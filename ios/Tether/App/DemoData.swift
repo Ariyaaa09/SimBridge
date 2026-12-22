@@ -146,7 +146,11 @@ extension AppModel {
             showCallScreen = !args.contains("-TetherDemoBanner")
             if showCallScreen {   // a slow Simulator: as a real call does, once the app is up
                 showCallScreen = false
-                DispatchQueue.main.asyncAfter(deadline: .now() + 3) { self.showCallScreen = true }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+                    NSLog("[demo] call set: %d", self.callScreen != nil ? 1 : 0)
+                    self.showCallScreen = true
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 10) { NSLog("[demo] call %d shown %d", self.callScreen != nil ? 1 : 0, self.showCallScreen ? 1 : 0) }
+                }
             }
             if args.contains("-TetherDemoRoutes") {   // the audio menu with a headset and a car (no Bluetooth in the simulator)
                 callScreen?.routes = AudioRoutes.options(inputs: [

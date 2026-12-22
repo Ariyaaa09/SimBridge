@@ -50,8 +50,8 @@ jobs:
           sleep 25; xcrun simctl io "$dev" screenshot out/card2.png
           shot call -TetherDemoCall
           sleep 20; xcrun simctl io "$dev" screenshot out/call2.png
-          shot thread -TetherDemoThread
-          sleep 20; xcrun simctl io "$dev" screenshot out/thread2.png
+          xcrun simctl spawn "$dev" log show --last 3m --style compact --predicate 'process == "Tether" AND eventMessage CONTAINS "["' | grep -E "demo|calls|CallKit" | tail -60 > out/call-log.txt || true
+          shot keypad -TetherDemoCall -TetherDemoKeypad 1
           find ~/Library/Logs/DiagnosticReports -name 'Tether*' -exec cp {} out/ \; 2>/dev/null || true
       - uses: actions/upload-artifact@v7
         if: always()

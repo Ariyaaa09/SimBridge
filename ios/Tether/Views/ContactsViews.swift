@@ -256,7 +256,7 @@ struct ContactDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .navigationBarTrailing) {
-                Button("Edit") { editing = true }.disabled(!model.linkState.isConnected)
+                Button("Edit") { editing = true }.tint(.white).disabled(!model.linkState.isConnected)
                     .accessibilityIdentifier("contact.edit")
             }
         }

@@ -136,6 +136,8 @@ final class CallController: NSObject {
 
     /// When the app comes to the front with no call: a probe tells whether CallKit still knows our provider.
     func checkCallKit() {
+        // The Simulator has no CallKit: the probe always fails there, and setting it up again closes the demo call.
+        if AppModel.demoMode { return }
         guard uuids.isEmpty, pendingOutgoing == nil else { return }
         probeCallKit { lost in
             guard lost else { return }

@@ -406,7 +406,7 @@ struct CallerInfoSheet: View {
                     unknown(key)
                 }
             }
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() }.tint(.white) } }
         }
         .sheet(isPresented: $adding) {
             AddContactView(phone: number).environment(\.appModel, AppModel.shared).environment(\.router, Router.shared)

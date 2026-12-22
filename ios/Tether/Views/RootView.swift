@@ -3,7 +3,7 @@ import SwiftUI
 import TetherCore
 
 struct RootView: View {
-    @Environment(\.appModel) private var model
+    @Environment(\.appModel) fileprivate var model
     @Environment(\.router) private var router
 
     private enum PendingAlert: Identifiable {
@@ -19,7 +19,7 @@ struct RootView: View {
 
     var body: some View { WithPerceptionTracking { bodyContent } }
 
-    @ObservedObject private var updates = UpdateCheck.shared
+    @ObservedObject fileprivate var updates = UpdateCheck.shared
 
     @ViewBuilder private var bodyContent: some View {
         @Perception.Bindable var router = router
@@ -36,26 +36,7 @@ struct RootView: View {
             LinkHealthBanner()
             // The carrier, signal and battery of the SIM phone, on the Keypad only (Settings has them in full).
             if model.isPaired && router.tab == .keypad { StatusStrip() }
-            TabView(selection: $router.tab) {
-                RecentsView()
-                    .tabItem { Label("Recents", systemImage: "clock.fill") }
-                    .badge(model.missedCount)
-                    .tag(Router.Tab.recents)
-                ContactsView()
-                    .tabItem { Label("Contacts", systemImage: "person.crop.circle.fill") }
-                    .tag(Router.Tab.contacts)
-                KeypadView()
-                    .tabItem { Label("Keypad", systemImage: "circle.grid.3x3.fill") }
-                    .tag(Router.Tab.keypad)
-                MessagesView()
-                    .tabItem { Label("Messages", systemImage: "message.fill") }
-                    .badge(model.unreadTotal)
-                    .tag(Router.Tab.messages)
-                LinkView()
-                    .tabItem { Label("Settings", systemImage: "gear") }
-                    .badge(updates.hasNews ? Text(verbatim: "1") : nil)
-                    .tag(Router.Tab.link)
-            }
+            tabs(router: $router.tab)
         }
         .overlay(alignment: .bottom) {
             if let err = model.lastError {
@@ -129,6 +110,52 @@ struct RootView: View {
         .tint(Color("AccentColor"))
         .task {
             if !model.isPaired { router.tab = .link }
+        }
+    }
+}
+
+extension RootView {
+    /// iOS 26: Calls, Contacts, Keypad and Messages in one glass bar and Settings on its own round button beside it.
+    @ViewBuilder fileprivate func tabs(router: Binding<Router.Tab>) -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26, *) {
+            TabView(selection: router) {
+                Tab("Calls", systemImage: "clock.fill", value: Router.Tab.recents) { RecentsView() }
+                    .badge(model.missedCount)
+                Tab("Contacts", systemImage: "person.crop.circle.fill", value: Router.Tab.contacts) { ContactsView() }
+                Tab("Keypad", systemImage: "circle.grid.3x3.fill", value: Router.Tab.keypad) { KeypadView() }
+                Tab("Messages", systemImage: "message.fill", value: Router.Tab.messages) { MessagesView() }
+                    .badge(model.unreadTotal)
+                Tab("Settings", systemImage: "gear", value: Router.Tab.link, role: .search) { LinkView() }
+            }
+        } else {
+            oldTabs(router: router)
+        }
+        #else
+        oldTabs(router: router)
+        #endif
+    }
+
+    private func oldTabs(router: Binding<Router.Tab>) -> some View {
+        TabView(selection: router) {
+            RecentsView()
+                .tabItem { Label("Calls", systemImage: "clock.fill") }
+                .badge(model.missedCount)
+                .tag(Router.Tab.recents)
+            ContactsView()
+                .tabItem { Label("Contacts", systemImage: "person.crop.circle.fill") }
+                .tag(Router.Tab.contacts)
+            KeypadView()
+                .tabItem { Label("Keypad", systemImage: "circle.grid.3x3.fill") }
+                .tag(Router.Tab.keypad)
+            MessagesView()
+                .tabItem { Label("Messages", systemImage: "message.fill") }
+                .badge(model.unreadTotal)
+                .tag(Router.Tab.messages)
+            LinkView()
+                .tabItem { Label("Settings", systemImage: "gear") }
+                .badge(updates.hasNews ? Text(verbatim: "1") : nil)
+                .tag(Router.Tab.link)
         }
     }
 }
@@ -272,10 +299,10 @@ struct Avatar: View {
                 Image(uiImage: img).resizable().scaledToFill()
             } else {
                 ZStack {
-                    LinearGradient(colors: [Color(red: 0.65, green: 0.67, blue: 0.72), Color(red: 0.52, green: 0.54, blue: 0.58)],   // theme: ok, Apple's contact-avatar grey
+                    LinearGradient(colors: [Color(red: 0.35, green: 0.34, blue: 0.40), Color(red: 0.19, green: 0.16, blue: 0.30)],
                                    startPoint: .top, endPoint: .bottom)
                     if let text = AvatarImage.initials(name) {
-                        Text(text).font(.system(size: size * 0.42, weight: .medium)).foregroundStyle(.white)
+                        Text(text).font(.system(size: size * 0.42, weight: .semibold, design: .rounded)).foregroundStyle(.white)
                     } else {
                         Image(systemName: "person.fill").font(.system(size: size * 0.5)).foregroundStyle(.white)
                     }

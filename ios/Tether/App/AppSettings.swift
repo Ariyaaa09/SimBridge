@@ -10,7 +10,9 @@ enum AppLang: String, CaseIterable, Identifiable {
 
     static let key = "register.lang"
 
-    static var current: AppLang { AppLang(rawValue: UserDefaults.standard.string(forKey: key) ?? "fa") ?? .fa }
+    static var current: AppLang { AppLang(rawValue: UserDefaults.standard.string(forKey: key) ?? "") ?? .device }
+    /// Until one is chosen: Persian on a Persian iPhone, English on any other.
+    static let device: AppLang = Locale.preferredLanguages.first?.hasPrefix("fa") == true ? .fa : .en
     static var isFa: Bool { current == .fa }
 
     /// The .lproj the texts come from.
@@ -22,11 +24,12 @@ enum AppLang: String, CaseIterable, Identifiable {
 
     var locale: Locale { self == .fa ? Locale(identifier: "fa_IR") : Locale(identifier: "en_US") }
     var direction: LayoutDirection { self == .fa ? .rightToLeft : .leftToRight }
-    var label: String { self == .fa ? "فارسی" : "ENGLISH" }
+    var label: String { self == .fa ? "فارسی" : "English" }
 
     /// Called once at launch: every lookup in the main bundle (SwiftUI texts, String(localized:)) goes to the chosen
     /// language, and the system's own parts (alerts, permission prompts) follow it from the next launch.
     static func install() {
+        if UserDefaults.standard.string(forKey: key) == nil { UserDefaults.standard.set(device.rawValue, forKey: key) }
         object_setClass(Bundle.main, LangBundle.self)
         apply(current)
     }
@@ -79,7 +82,7 @@ enum AppTheme: String, CaseIterable, Identifiable {
 
 /// Language and look, in the Link tab.
 struct AppearanceSection: View {
-    @AppStorage(AppLang.key) private var lang = AppLang.fa.rawValue
+    @AppStorage(AppLang.key) private var lang = AppLang.device.rawValue
     @AppStorage(AppTheme.key) private var theme = AppTheme.system.rawValue
 
     var body: some View {

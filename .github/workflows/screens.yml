@@ -1,0 +1,52 @@
+# Pictures of the iPhone app's screens in the Simulator, with made-up demo data.
+name: Screens
+on:
+  push:
+    branches: [main]
+    paths: ["ios/**", ".github/workflows/screens.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: screens
+  cancel-in-progress: true
+jobs:
+  screens:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - run: brew install xcodegen && cd ios && xcodegen generate --quiet
+      - name: Build for the Simulator
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild -project Tether.xcodeproj -scheme Tether -configuration Debug -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build -skipMacroValidation CODE_SIGNING_ALLOWED=NO build -quiet 2>&1 | grep -E 'error|\*\*' | sort -u || true
+          test -d build/Build/Products/Debug-iphonesimulator/Tether.app
+      - name: Pictures
+        run: |
+          dev=$(xcrun simctl list devices available | grep -E 'iPhone 1[67] Pro \(' | tail -1 | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl boot "$dev"; xcrun simctl bootstatus "$dev" -b
+          xcrun simctl ui "$dev" appearance dark
+          app=ios/build/Build/Products/Debug-iphonesimulator/Tether.app
+          id=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' $app/Info.plist)
+          xcrun simctl install "$dev" $app
+          mkdir -p out
+          shot() { n=$1; shift
+            xcrun simctl terminate "$dev" "$id" 2>/dev/null || true
+            xcrun simctl launch "$dev" "$id" -TetherDemo -TetherDemoQuiet -TetherDemoLinked "$@" -AppleLanguages '(en)' -AppleLocale en_US
+            sleep 7; xcrun simctl io "$dev" screenshot "out/$n.png"; }
+          shot warmup -TetherDemoRecents
+          shot calls -TetherDemoRecents
+          shot contacts -TetherDemoContacts
+          shot keypad -TetherDemoKeypad 0123456789
+          shot messages -TetherDemoMessages
+          shot thread -TetherDemoThread
+          shot typing -TetherDemoThread -TetherDemoFocus
+          shot card -TetherDemoCard
+          shot call -TetherDemoCall
+          shot settings -TetherDemoPhoneTools
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: screens, path: out }

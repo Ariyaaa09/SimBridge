@@ -24,7 +24,15 @@ struct ContactsView: View {
                 ForEach(letters, id: \.letter) { group in
                     Section {
                         ForEach(group.contacts) { c in
-                            NavigationLink { ContactDetailView(contact: c) } label: { Text(c.name) }
+                            NavigationLink { ContactDetailView(contact: c) } label: {
+                                HStack(spacing: 15) {
+                                    Avatar(name: c.name, photo: c.photo, size: 41)
+                                    Text(c.name).fontWeight(.semibold)
+                                }
+                                .padding(.vertical, 6)
+                            }
+                                .ownChevron()
+                                .alignmentGuide(.listRowSeparatorLeading) { _ in 56 }
                                 .accessibilityIdentifier("contact.\(c.id)")
                         }
                     } header: {
@@ -41,10 +49,11 @@ struct ContactsView: View {
             .overlay {
                 if model.data.contacts.isEmpty { EmptyStateView("No contacts", systemImage: "person.crop.circle") }
             }
-            .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: Text("Search contacts"))
+            .searchable(text: $search, prompt: Text("Search contacts"))
             .scrollDismissesKeyboard(.immediately)
             .refreshable { model.requestSync() }
             .navigationTitle("Contacts")
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Menu {
@@ -164,10 +173,10 @@ struct ContactDetailView: View {
     @ViewBuilder private var bodyContent: some View {
         List {
             Section {
-                VStack(spacing: 14) {
-                    Avatar(name: contact.name, photo: contact.photo, size: 100)
-                    Text(contact.name).font(.v(.title).weight(.semibold)).multilineTextAlignment(.center)
-                    HStack(spacing: 10) {
+                VStack(spacing: 18) {
+                    CardAvatar(name: contact.name, photo: contact.photo)
+                    Text(contact.name).font(.v(.title2).weight(.bold)).multilineTextAlignment(.center)
+                    HStack(spacing: 7) {
                         if let p = contact.phones.first {
                             CardAction(title: "Message", icon: "message.fill") { openThread(p.n) }
                             CardAction(title: "Call", icon: "phone.fill") { leave(); model.call(p.n, rememberedFor: p.n) }
@@ -193,9 +202,8 @@ struct ContactDetailView: View {
                             Text(model.formatted(p.n)).environment(\.layoutDirection, .leftToRight)
                         }
                         Spacer()
-                        Button { openThread(p.n) } label: { Image(systemName: "message.fill").accessibilityLabel(Text("Message")) }.buttonStyle(.borderless)
                         Button { leave(); model.call(p.n, rememberedFor: p.n) } label: { Image(systemName: "phone.fill").accessibilityLabel(Text("Call")) }
-                            .buttonStyle(.borderless).padding(.leading, 12)
+                            .buttonStyle(.borderless)
                     }
                 }
                 ForEach(contact.emails, id: \.self) { e in
@@ -205,6 +213,13 @@ struct ContactDetailView: View {
                     }
                 }
             }
+            .listRowBackground(Color.white.opacity(0.10))
+            Section {
+                Button(contact.starred ? "Remove from Favourites" : "Add to Favourites") { model.setStarred(contact.id, !contact.starred) }
+                    .disabled(!model.linkState.isConnected)
+                    .accessibilityIdentifier("contact.star")
+            }
+            .listRowBackground(Color.white.opacity(0.10))
             if !contact.phones.isEmpty {
                 Section {
                     // Like Contacts: one row for the whole contact (all of its numbers).
@@ -213,13 +228,15 @@ struct ContactDetailView: View {
                         if blocked { for p in contact.phones where model.isBlocked(p.n) { model.setBlocked(p.n, false) } }
                         else { confirmBlock = true }
                     } label: {
-                        Text(blocked ? "Unblock this Caller" : "Block this Caller").foregroundStyle(blocked ? Color.accentColor : .red)
+                        Text(blocked ? "Unblock this Caller" : "Block this Caller").foregroundStyle(blocked ? Color.white : .red)
                     }
                     .disabled(!model.linkState.isConnected)
                     .accessibilityIdentifier("contact.block")
                 }
+                .listRowBackground(Color.white.opacity(0.10))
             }
         }
+        .cardLook()
         .accessibilityIdentifier("contact.detail")
         .confirmationDialog(contact.name, isPresented: $confirmBlock, titleVisibility: .visible) {
             Button("Block Contact", role: .destructive) { for p in contact.phones { model.setBlocked(p.n, true) } }
@@ -228,14 +245,6 @@ struct ContactDetailView: View {
         }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .navigationBarTrailing) {
-                Button { model.setStarred(contact.id, !contact.starred) } label: {
-                    Image(systemName: contact.starred ? "star.fill" : "star").foregroundStyle(contact.starred ? .yellow : .accentColor)
-                }
-                .accessibilityLabel(Text(contact.starred ? "Remove from Favourites" : "Add to Favourites"))
-                .disabled(!model.linkState.isConnected)
-                .accessibilityIdentifier("contact.star")
-            }
             ToolbarItem(placement: .navigationBarTrailing) {
                 Button("Edit") { editing = true }.disabled(!model.linkState.isConnected)
                     .accessibilityIdentifier("contact.edit")

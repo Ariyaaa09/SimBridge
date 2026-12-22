@@ -130,7 +130,7 @@ struct TetherApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @Environment(\.scenePhase) private var phase
 
-    @AppStorage(AppLang.key) private var lang = AppLang.fa.rawValue
+    @AppStorage(AppLang.key) private var lang = AppLang.device.rawValue
     @AppStorage(AppTheme.key) private var theme = AppTheme.system.rawValue
 
     init() { AppLang.install() }

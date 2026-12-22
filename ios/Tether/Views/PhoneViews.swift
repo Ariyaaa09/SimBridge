@@ -39,17 +39,23 @@ struct RecentsView: View {
             .scrollDismissesKeyboard(.immediately)
             .refreshable { model.requestSync() }
             .onAppear { model.markRecentsSeen() }
+            #if DEBUG
+            .onAppear {   // screenshots
+                if ProcessInfo.processInfo.arguments.contains("-TetherDemoCard"), let e = model.data.recents.first { info = InfoTarget(id: e.id, number: e.num) }
+            }
+            #endif
             // Seen only while the user can see it: a call missed in the background keeps its badge.
             .onChangeCompat(of: model.data.recents.first?.id) { _ in if Router.shared.tab == .recents && model.appActive { model.markRecentsSeen() } }
             .onChangeCompat(of: model.appActive) { on in if on && Router.shared.tab == .recents { model.markRecentsSeen() } }
-            .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: Text("Search name or number"))
+            .searchable(text: $search, prompt: Text("Search name or number"))
             .overlay {
                 if !search.isEmpty && entries.isEmpty { EmptyStateView(searchText: search) }
             }
             .overlay {
                 if model.data.recents.isEmpty { EmptyStateView("No recent calls", systemImage: "clock") }
             }
-            .navigationTitle("Recents")
+            .navigationTitle("Calls")
+            .navigationBarTitleDisplayMode(.inline)
             .sheet(item: $info) { t in
                 CallerInfoSheet(number: t.number).environment(\.appModel, AppModel.shared).environment(\.router, Router.shared)
             }
@@ -73,22 +79,27 @@ struct RecentsView: View {
                         }
                         .disabled(selected.isEmpty || !model.linkState.isConnected)
                     } else {
-                        Button("Clear") { clearing = true }
-                            .disabled(model.data.recents.isEmpty || !model.linkState.isConnected)
+                        Menu {
+                            Button { withAnimation { editMode = .active; selected = [] } } label: { Label("Select", systemImage: "checkmark.circle") }
+                            Button(role: .destructive) { clearing = true } label: { Label("Clear All Recents", systemImage: "trash") }
+                                .disabled(!model.linkState.isConnected)
+                        } label: { Text("Edit") }
+                        .disabled(model.data.recents.isEmpty)
+                        .accessibilityIdentifier("recents.edit")
                     }
                 }
                 ToolbarItem(placement: .navigationBarTrailing) {
-                    Button(editMode.isEditing ? "Done" : "Select") {
-                        withAnimation { editMode = editMode.isEditing ? .inactive : .active; selected = [] }
+                    if editMode.isEditing {
+                        Button { withAnimation { editMode = .inactive; selected = [] } } label: { Text("Done").fontWeight(.semibold) }
+                    } else {
+                        Menu {
+                            Picker("Filter", selection: $missedOnly) {
+                                Label("All", systemImage: "phone").tag(false)
+                                Label("Missed", systemImage: "phone.arrow.down.left").tag(true)
+                            }
+                        } label: { Image(systemName: "line.3.horizontal.decrease").accessibilityLabel(Text("Filter")) }
+                        .accessibilityIdentifier("recents.filter")
                     }
-                    .disabled(model.data.recents.isEmpty)
-                }
-                ToolbarItem(placement: .principal) {
-                    Picker("", selection: $missedOnly) {
-                        Text("All").tag(false)
-                        Text("Missed").tag(true)
-                    }.pickerStyle(.segmented).frame(width: 180)
-                    .accessibilityIdentifier("recents.filter")
                 }
             }
         }
@@ -98,33 +109,34 @@ struct RecentsView: View {
     private func row(_ g: RecentGroup) -> some View {
         let e = g.first
         return Group {
-                HStack(spacing: 12) {
-                    Avatar(name: e.name ?? model.name(for: e.num) ?? "", photo: model.photo(for: e.num), size: 44)
+                HStack(spacing: 9) {
+                    Avatar(name: e.name ?? model.name(for: e.num) ?? "", photo: model.photo(for: e.num), size: 41)
                     VStack(alignment: .leading, spacing: 1) {
-                        Text((e.name ?? model.displayName(e.num)) + (g.count > 1 ? " (\(Fa.number(g.count)))" : ""))
+                        Text(e.name ?? model.displayName(e.num))
                             .font(.v(.body).weight(.semibold)).lineLimit(1)
                             .foregroundStyle(e.type == 3 || e.type == 5 ? .red : .primary)
                         HStack(spacing: 4) {
                             Image(systemName: icon(e.type)).imageScale(.small)
-                            Text(model.simName(e.sub) ?? String(localized: "Mobile"))
+                            Text((model.simName(e.sub) ?? String(localized: "Mobile")) + (g.count > 1 ? " (\(Fa.number(g.count)))" : "")).lineLimit(1)
                         }
-                        .font(.v(.subheadline)).foregroundStyle(.secondary)
+                        .font(.v(.callout)).foregroundStyle(.secondary)
                     }
                     Spacer(minLength: 8)
-                    Text(recentTime(e.date)).font(.v(.subheadline)).foregroundStyle(.secondary)
+                    Text(recentTime(e.date)).font(.v(.callout)).foregroundStyle(.secondary)
                     if !editMode.isEditing {
-                        Button { info = InfoTarget(id: e.id, number: e.num) } label: {
-                            Image(systemName: "info.circle").font(.system(size: 22)).foregroundStyle(Color.accentColor)
+                        Button { model.dial(e.num, sub: e.sub) } label: {
+                            Image(systemName: "phone.fill").font(.system(size: 18)).foregroundStyle(Color.accentColor)
+                                .frame(width: 40, height: 40).background(Color(.systemGray6), in: Circle())
                         }
                         .buttonStyle(.borderless)
-                        .accessibilityLabel(Text("Details"))
-                        .accessibilityIdentifier("recent.info.\(e.id)")
+                        .accessibilityLabel(Text("Call"))
+                        .accessibilityIdentifier("recent.call.\(e.id)")
                     }
                 }
-                .alignmentGuide(.listRowSeparatorLeading) { _ in 56 }
+                .alignmentGuide(.listRowSeparatorLeading) { _ in 51 }
                 .contentShape(Rectangle())
-                // In Select mode a tap selects the line (the List's own selection) instead of calling.
-                .gesture(TapGesture().onEnded { model.dial(e.num, sub: e.sub) }, including: editMode.isEditing ? .subviews : .all)
+                // In Select mode a tap selects the line (the List's own selection) instead of opening the caller.
+                .gesture(TapGesture().onEnded { info = InfoTarget(id: e.id, number: e.num) }, including: editMode.isEditing ? .subviews : .all)
                 .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                     // Like Phone: a swipe deletes the entry at once (from the Android phone and every device).
                     Button(role: .destructive) { model.deleteRecents(g.ids) } label: { Label("Delete", systemImage: "trash") }
@@ -204,11 +216,9 @@ struct RecentsView: View {
 
     private func icon(_ type: Int) -> String {
         switch type {
-        case 1: "phone.arrow.down.left"
-        case 2: "phone.arrow.up.right"
-        case 3, 5: "phone.down"
+        case 2: "arrow.up.right"
         case 6: "nosign"
-        default: "phone"
+        default: "arrow.down.left"
         }
     }
 }
@@ -232,7 +242,7 @@ struct KeypadView: View {
 
     @ViewBuilder private var bodyContent: some View {
         let side: CGFloat = UIScreen.main.bounds.height < 700 ? 66 : 80
-        VStack(spacing: 14) {
+        VStack(spacing: 19) {
             Spacer(minLength: 0)
             VStack(spacing: 4) {
                 Text(number.isEmpty ? " " : model.formatted(number))
@@ -253,18 +263,16 @@ struct KeypadView: View {
                     if let name = model.name(for: number), !number.isEmpty {
                         Text(name).foregroundStyle(.secondary)
                     } else {
-                        Button("Add Number") { adding = true }
-                            .opacity(number.isEmpty ? 0 : 1).disabled(number.isEmpty || !model.linkState.isConnected)
-                            .accessibilityIdentifier("keypad.addNumber")
+                        Text(verbatim: " ")
                     }
                 }
                 .font(.v(.callout))
             }
             .padding(.horizontal, 32)
             SimPicker(sub: $sub)
-            VStack(spacing: 14) {
+            VStack(spacing: 19) {
                 ForEach(keys.indices, id: \.self) { r in
-                    HStack(spacing: 24) {
+                    HStack(spacing: 22) {
                         ForEach(keys[r], id: \.0) { k in
                             Button {
                                 if k.0 == "0" && longPressedZero { longPressedZero = false; return }
@@ -289,7 +297,7 @@ struct KeypadView: View {
                 }
             }
             .environment(\.layoutDirection, .leftToRight)
-            HStack(spacing: 24) {
+            HStack(spacing: 22) {
                 Color.clear.frame(width: side, height: side)
                 // A carrier code (*100#, *140*1#…) is a USSD request, answered in the USSD sheet, not a call.
                 Button {
@@ -299,7 +307,7 @@ struct KeypadView: View {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { number = ""; longPressedZero = false }
                 } label: {
                     Image(systemName: "phone.fill").font(.system(size: 34)).foregroundStyle(.white).accessibilityLabel(Text("Call"))
-                        .frame(width: side, height: side).background(.green, in: Circle())
+                        .frame(width: side, height: side).glass(in: Circle(), tint: .green)
                 }
                 .disabled(!model.linkState.isConnected)
                 .accessibilityIdentifier("keypad.call")
@@ -317,6 +325,14 @@ struct KeypadView: View {
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity)
+        .overlay(alignment: .topTrailing) {
+            if !number.isEmpty && model.name(for: number) == nil {
+                Button { adding = true } label: { Image(systemName: "person.crop.circle.badge.plus").font(.system(size: 25)) }
+                    .foregroundStyle(.primary).padding(.trailing, 18).padding(.top, 6)
+                    .disabled(!model.linkState.isConnected)
+                    .accessibilityLabel(Text("Add Number")).accessibilityIdentifier("keypad.addNumber")
+            }
+        }
         .sheet(isPresented: $adding) {
             AddContactView(phone: number).environment(\.appModel, AppModel.shared).environment(\.router, Router.shared)
         }
@@ -347,7 +363,8 @@ struct DialKeyStyle: ButtonStyle {
         configuration.label
             .foregroundStyle(Color.primary)
             .frame(width: side, height: side)
-            .background(Color(uiColor: configuration.isPressed ? .systemGray3 : .systemGray5), in: Circle())
+            .glass(in: Circle())
+            .overlay(Circle().fill(Color.primary.opacity(configuration.isPressed ? 0.22 : 0)))
             .contentShape(Circle())
             .animation(.easeOut(duration: configuration.isPressed ? 0 : 0.3), value: configuration.isPressed)
     }
@@ -391,10 +408,10 @@ struct CallerInfoSheet: View {
     private func unknown(_ key: String) -> some View {
         List {
             Section {
-                VStack(spacing: 14) {
-                    Avatar(name: "", size: 100)
-                    Text(model.displayName(number)).font(.v(.title).weight(.semibold)).minimumScaleFactor(0.6).lineLimit(1)
-                    HStack(spacing: 10) {
+                VStack(spacing: 18) {
+                    CardAvatar(name: "")
+                    Text(model.displayName(number)).font(.v(.title2).weight(.bold)).minimumScaleFactor(0.6).lineLimit(1)
+                    HStack(spacing: 7) {
                         CardAction(title: "Message", icon: "message.fill") { dismiss(); Router.shared.write(to: number) }
                         CardAction(title: "Call", icon: "phone.fill") { dismiss(); model.call(number) }
                     }
@@ -414,10 +431,12 @@ struct CallerInfoSheet: View {
                     .font(.v(.subheadline))
                 }
             }
+            .listRowBackground(Color.white.opacity(0.10))
             Section {
                 Button("New contact") { adding = true }.disabled(!model.linkState.isConnected)
                 Button("Copy") { UIPasteboard.general.string = number }
             }
+            .listRowBackground(Color.white.opacity(0.10))
             Section {
                 if model.isBlocked(number) {
                     Button("Unblock this Caller") { model.setBlocked(number, false) }
@@ -425,8 +444,10 @@ struct CallerInfoSheet: View {
                     Button("Block this Caller", role: .destructive) { confirmBlock = true }
                 }
             }
+            .listRowBackground(Color.white.opacity(0.10))
             .disabled(!model.linkState.isConnected)
         }
+        .cardLook()
         .navigationBarTitleDisplayMode(.inline)
         .confirmationDialog(model.displayName(number), isPresented: $confirmBlock, titleVisibility: .visible) {
             Button("Block Contact", role: .destructive) { model.setBlocked(number, true) }
@@ -436,7 +457,7 @@ struct CallerInfoSheet: View {
     }
 }
 
-/// One of the wide buttons under the name on a contact's card.
+/// One of the round buttons under the name on a contact's card.
 struct CardAction: View {
     let title: LocalizedStringKey
     let icon: String
@@ -444,13 +465,11 @@ struct CardAction: View {
 
     var body: some View {
         Button(action: action) {
-            VStack(spacing: 5) {
-                Image(systemName: icon).font(.system(size: 20))
-                Text(title).font(.v(.caption2))
-            }
-            .frame(maxWidth: .infinity, minHeight: 58)
-            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            Image(systemName: icon).font(.system(size: 21)).foregroundStyle(.white)
+                .frame(width: 57, height: 57)
+                .glass(in: Circle(), fallback: .white.opacity(0.12))
         }
+        .accessibilityLabel(Text(title))
         .buttonStyle(.borderless)
     }
 }

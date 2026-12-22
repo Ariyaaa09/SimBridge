@@ -32,7 +32,7 @@ struct InCallView: View {
                     } else {
                         controls(call)
                     }
-                    Spacer()
+                    if keypad || call.state == "ringing" { Spacer() }
                     bottomRow(call)
                         .padding(.bottom, 48)
                 }
@@ -57,8 +57,7 @@ struct InCallView: View {
                 }
                 LinearGradient(colors: [.black.opacity(0.25), .black.opacity(0.75)], startPoint: .top, endPoint: .bottom)
             } else {
-                LinearGradient(colors: [Color(red: 0.16, green: 0.16, blue: 0.18), .black], startPoint: .top, endPoint: .bottom)   // theme: ok, the iPhone call screen's dark grey to black
-                    .opacity(0.9)
+                Backdrop()
             }
         }
         .ignoresSafeArea()
@@ -83,12 +82,6 @@ struct InCallView: View {
                     Label(sim, systemImage: "simcard").font(.v(.footnote).weight(.medium)).opacity(0.7)
                 }
             }
-            if !keypad, let img = photo(call) {
-                Image(uiImage: img).resizable().scaledToFill()
-                    .frame(width: 112, height: 112).clipShape(Circle())
-                    .shadow(color: .black.opacity(0.35), radius: 12, y: 4)
-                    .padding(.top, 4).padding(.bottom, 6)
-            }
             // The time over the name, as on the iPhone's call screen.
             CallStatusText(call: call)
                 .font(.system(size: 20))
@@ -99,7 +92,7 @@ struct InCallView: View {
                     .environment(\.layoutDirection, .leftToRight)
             } else {
                 Text(call.name ?? model.formatted(call.number))
-                    .font(.system(size: 36, weight: .semibold))
+                    .font(.system(size: 34, weight: .semibold))
                     .lineLimit(1).minimumScaleFactor(0.5)
             }
             if CallAudioNotice.forCall(state: call.state, helper: model.status?.helper) == .needsWifi {
@@ -143,11 +136,18 @@ struct InCallView: View {
             }
             .disabled(!enabled)
             GridRow {
-                RoundControl(icon: "person.crop.circle.fill", label: "Contacts", on: false) {
-                    model.showCallScreen = false; model.callScreenDismissed = true; Router.shared.tab = .contacts
-                }
+                Menu {
+                    Button {
+                        model.showCallScreen = false; model.callScreenDismissed = true; Router.shared.tab = .contacts
+                    } label: { Label("Contacts", systemImage: "person.crop.circle") }
+                        .accessibilityIdentifier("incall.contacts")
+                    Button {
+                        model.showCallScreen = false; model.callScreenDismissed = true; Router.shared.write(to: call.number)
+                    } label: { Label("Message", systemImage: "message") }
+                } label: { ControlFace(icon: "ellipsis", label: "More", on: false) }
+                .buttonStyle(.plain)
                 .disabled(!enabled)
-                .accessibilityIdentifier("incall.contacts")
+                .accessibilityIdentifier("incall.more")
                 VStack(spacing: 8) {
                     endButton(call)
                     Text("End").font(.system(size: 13, weight: .medium))
@@ -281,18 +281,29 @@ struct RoundControl: View {
 
     var body: some View {
         Button(action: action) {
-            VStack(spacing: 8) {
-                Image(systemName: icon)
-                    .font(.system(size: 28, weight: .regular))
-                    .frame(width: 78, height: 78)
-                    .foregroundStyle(on ? Color.black : Color.white)
-                    .background(on ? Color.white : Color.white.opacity(0.16), in: Circle())
-                Text(label).font(.system(size: 13, weight: .medium))
-            }
+            ControlFace(icon: icon, label: label, on: on)
         }
         .buttonStyle(.plain)
         .opacity(enabled ? 1 : 0.45)
         .accessibilityAddTraits(on ? .isSelected : [])
+    }
+}
+
+/// A round control's look: glass, or white while it is on, with its name below.
+struct ControlFace: View {
+    let icon: String
+    let label: LocalizedStringKey
+    let on: Bool
+
+    var body: some View {
+        VStack(spacing: 8) {
+            Image(systemName: icon)
+                .font(.system(size: 28, weight: .regular))
+                .frame(width: 78, height: 78)
+                .foregroundStyle(on ? Color.black : Color.white)
+                .glass(in: Circle(), tint: on ? .white : nil, fallback: .white.opacity(0.16))
+            Text(label).font(.system(size: 13, weight: .medium)).foregroundStyle(.white)
+        }
     }
 }
 

@@ -371,7 +371,7 @@ object HelperMain {
             val injOrder = UplinkRoutes.fixedOrAuto(cfg.optString("inject", "auto"), CallAudio.injectMethods)
             val injectMs = cfg.optInt("injectMs", 40)
             this.injectMs = injectMs
-            injectTried.clear(); injectOrder = emptyList(); injectWhy = ""; injectSwitched = null; startErrors = JSONArray()
+            injectTried.clear(); injectOrder = emptyList(); injectWhy = ""; injectSwitched = null; startErrors = JSONArray(); injectReopens = 0
             startId = cfg.opt("id") ?: JSONObject.NULL
             lastStart = JSONObject(cfg.toString())
             callFwdFirst = cfg.optString("callFwd") == "first"
@@ -429,7 +429,14 @@ object HelperMain {
                 var cap: Capture? = fwdPaths?.first ?: PathOpener<Capture>("capture", OpenGate(), openEnv(gen), open = { CallAudio.openCapture(it, rate) },
                     close = { it.stop() }, describe = CallAudio::describe).run(capOrder, errs)?.path
                 val injOpener = injectOpener(gen, rate, injectMs)
-                val opened = if (fwdPaths != null) null else injOpener.run(injOrder, errs)
+                var opened = if (fwdPaths != null) null else injOpener.run(injOrder, errs)
+                // SimBridge: the only route this phone has did not open yet: again for a moment, else the far end would hear
+                // nothing of the iPhone for the whole call.
+                var again = 0
+                while (opened == null && fwdPaths == null && injOrder.size == 1 && again++ < 6 && running && callGen == gen) {
+                    Thread.sleep(500)
+                    opened = injOpener.run(injOrder, ArrayList())
+                }
                 var inj: Inject? = fwdPaths?.second ?: opened?.path
                 if (inj == null && fwdMayUse && !fwdHas) errs.add("callfwd: ${CallForward.SWITCHES_UNAVAILABLE}")
                 if (inj == null && !callFwdBlocked && fwdHas && running && callGen == gen) {
@@ -548,6 +555,8 @@ object HelperMain {
         /** The inject methods this call may use, those tried so far, and why the one in use was chosen (INFO `injectWhy`). */
         @Volatile private var injectOrder: List<String> = emptyList()
         private val injectTried = java.util.concurrent.CopyOnWriteArrayList<String>()
+        /** How often this call opened its only route afresh ([InjectChoice.next]). */
+        @Volatile private var injectReopens = 0
         @Volatile private var injectWhy = ""
         /** A newer injection replaced a dead one during this call (INFO `injectSwitched`). */
         @Volatile private var injectSwitched: String? = null
@@ -596,8 +605,11 @@ object HelperMain {
          * Runs on its own thread; the up thread follows [inject]. False when nothing else is left to try.
          */
         private fun switchInject(gen: Int, why: String): Boolean {
-            val rest = injectOrder.filter { it !in injectTried }
+            // SimBridge: no other route left: the one in use is opened afresh (a track opened before the call's own audio
+            // was ready can stay dead while a new one works), a few times a call at most.
+            val rest = InjectChoice.next(injectOrder, injectTried, inject?.name, injectReopens)
             if (rest.isEmpty()) return false
+            if (rest.singleOrNull() == inject?.name) injectReopens++
             Thread({
                 if (!tryLockFor(gen)) return@Thread
                 try {

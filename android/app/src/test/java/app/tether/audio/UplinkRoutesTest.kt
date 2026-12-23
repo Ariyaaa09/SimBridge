@@ -33,7 +33,7 @@ class UplinkRoutesTest {
 
     @Test fun aMixerWithoutTheAfeProxyPathLeavesTheInterceptionTrackUnwired() {
         assertTrue(UplinkRoutes.afeProxyMissing(listOf(redmi)))
-        assertEquals("in-call music first", listOf("telephony_tx", "policy_mix"), UplinkRoutes.injectOrder(all, interceptDead = true))
+        assertEquals("in-call music only: policy_mix plays on the same proxy", listOf("telephony_tx"), UplinkRoutes.injectOrder(all, interceptDead = true))
     }
 
     @Test fun anyFileWithThePathOrWithoutLegacyUsecasesKeepsTheInterceptionApi() {
@@ -90,7 +90,7 @@ class UplinkRoutesTest {
         assertFalse("no route to Telephony Tx: nothing known", UplinkRoutes.incallMusicUnrouted(listOf(mi8Policy.replace("AUDIO_DEVICE_OUT_TELEPHONY_TX", "AUDIO_DEVICE_OUT_EARPIECE"))))
         val otherNames = mi8Patched.replace("incall_music", "incall-music-port").replace("Telephony Tx", "Call Uplink")
         assertFalse("ports are matched by flag and device type, not by name", UplinkRoutes.incallMusicUnrouted(listOf(otherNames)))
-        assertEquals("the in-call music route alone does not drop telephony_tx", listOf("telephony_tx", "policy_mix"),
+        assertEquals("the in-call music route alone does not drop telephony_tx", listOf("telephony_tx"),
             UplinkRoutes.injectOrder(all, interceptDead = true, incallMusicDead = false))
         assertEquals("a wired interception route keeps everything", all, UplinkRoutes.injectOrder(all, interceptDead = false, incallMusicDead = true))
     }
@@ -111,7 +111,9 @@ class UplinkRoutesTest {
         // The self-test used to choose intercept here (its check reads the same proxy) and the app kept that choice.
         val live = UplinkRoutes.injectOrder(all, interceptDead = true)
         assertEquals(live, UplinkRoutes.fixedOrAuto("intercept", live))
-        assertEquals("the choice first, the others after it (issue #14)", listOf("telephony_tx", "policy_mix"), UplinkRoutes.fixedOrAuto("telephony_tx", live))
+        assertEquals(listOf("telephony_tx"), UplinkRoutes.fixedOrAuto("telephony_tx", live))
+        // Xiaomi 12 Lite, 2026-12-23: a call had moved to policy_mix, the app kept it, and no later call carried the voice.
+        assertEquals("a remembered dead route is not used", listOf("telephony_tx"), UplinkRoutes.fixedOrAuto("policy_mix", live))
         assertEquals(live, UplinkRoutes.fixedOrAuto("auto", live))
         assertEquals(all, UplinkRoutes.fixedOrAuto("intercept", all))
         assertEquals(listOf("policy_mix", "intercept", "telephony_tx"), UplinkRoutes.fixedOrAuto("policy_mix", all))

@@ -279,4 +279,12 @@ class CallPathTest {
         val again = AudioRestart.wanted(34, refusedAll, "auto", 1, 5000, true)
         assertTrue("after the restart, still none", AudioRestart.captureNone(34, refusedAll, false, true, 5000, again))
     }
+
+    @Test fun aStuckRouteMovesOnAndTheOnlyOneIsOpenedAfresh() {
+        assertEquals(listOf("policy_mix"), InjectChoice.next(all, listOf("intercept", "telephony_tx"), "telephony_tx", 0))
+        val one = listOf("telephony_tx")
+        assertEquals(one, InjectChoice.next(one, one, "telephony_tx", 0))
+        assertEquals("not for ever", emptyList<String>(), InjectChoice.next(one, one, "telephony_tx", InjectChoice.MAX_REOPENS))
+        assertEquals("nothing open", emptyList<String>(), InjectChoice.next(one, one, null, 0))
+    }
 }

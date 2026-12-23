@@ -148,6 +148,8 @@ object MicPath {
      * Phones whose VOICE_UPLINK is known to stay near silent although the injected voice does reach the far end: a check
      * there only ever undoes the mode or the mute and opens the phone's microphone again. The Xiaomi 12 Lite (taoyao,
      * Snapdragon 778G) was measured by EZcall. The mode or mute is then used unchecked; the user's "On" is the way back.
+     * On that phone the voice goes in with `telephony_tx`, where Android's mic mute leaves it alone (self-test,
+     * 2026-12-23); no redirect mode is used, as those need the interception API's injection.
      */
     fun trustBlind(manufacturer: String?, device: String?): Boolean =
         manufacturer.equals("xiaomi", ignoreCase = true) && device.equals("taoyao", ignoreCase = true)

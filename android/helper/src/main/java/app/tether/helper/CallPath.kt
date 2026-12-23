@@ -97,6 +97,16 @@ object InjectChoice {
         Route.ELSEWHERE -> Verdict.NEXT
         Route.UNKNOWN -> if (method == "intercept") Verdict.KEEP else Verdict.LAST_RESORT
     }
+
+    /** How often a call may open its only route afresh. */
+    const val MAX_REOPENS = 3
+
+    /**
+     * What to open instead of the injection [current], which the phone does not take (or too slowly): the methods of
+     * [order] not [tried] yet; where there is none, [current] itself afresh, [MAX_REOPENS] times at most.
+     */
+    fun next(order: List<String>, tried: List<String>, current: String?, reopens: Int): List<String> =
+        order.filter { it !in tried }.ifEmpty { listOfNotNull(current?.takeIf { it in order && reopens < MAX_REOPENS }) }
 }
 
 /**

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.1.3 — 2026-12-23
+
+- Android: on phones like the Xiaomi 12 Lite the iPhone's voice could go into a route that Android accepts but the call
+  never hears, and later calls then began with it. That route is no longer used there; if the working one gets stuck, it
+  is opened again. Nothing changed on the iPhone.
+
 ## 2.1.2 — 2026-12-23
 
 - iPhone: the keypad's star and hash are as bright as the digits; a long number in Messages is no longer cut short by the

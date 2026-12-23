@@ -71,10 +71,16 @@ object UplinkRoutes {
      * The inject methods to try, in order: the interception API is left out where its route is not wired, and every
      * method where in-call music is not routed either ([incallMusicUnrouted]): `telephony_tx` and `policy_mix` then
      * reach Telephony Tx only through the same unwired AFE proxy, and the far end would hear nothing of the iPhone.
+     *
+     * SimBridge: `policy_mix` is left out with the interception API. Its signalling track is no in-call music either, so
+     * the HAL plays it on that same proxy: on a Xiaomi 12 Lite (taoyao, 2026-12-23) Android reported it routed to the
+     * call while the self-test heard nothing of it (tone/base 0.0, `telephony_tx` 5723), and the far end heard nothing of
+     * the iPhone; a Galaxy A73 showed the same. Being in the list was the harm: a call whose `telephony_tx` track seemed
+     * slow or stuck moved to it, and the app then began the next calls with it ([UplinkPreference.learnFromCall]).
      */
     fun injectOrder(methods: List<String>, interceptDead: Boolean, incallMusicDead: Boolean = false): List<String> = when {
         interceptDead && incallMusicDead -> emptyList()
-        interceptDead -> methods - "intercept"
+        interceptDead -> methods - "intercept" - "policy_mix"
         else -> methods
     }
 

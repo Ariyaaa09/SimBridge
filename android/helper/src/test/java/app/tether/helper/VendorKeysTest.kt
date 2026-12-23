@@ -79,7 +79,7 @@ class VendorKeysTest {
         assertEquals(listOf("intercept", "voice_downlink", "telephony_rx", "voice_call"), CallAudio.captureMethodsFor(33))
         assertEquals(listOf("intercept", "telephony_tx", "policy_mix"), CallAudio.injectMethodsFor(36) { false })
         assertEquals("an interception uplink that goes nowhere is never used to inject",
-            listOf("telephony_tx", "policy_mix"), CallAudio.injectMethodsFor(33) { true })
+            listOf("telephony_tx"), CallAudio.injectMethodsFor(33) { true })
         // No route reaches the call at all (Xiaomi Mi 8, custom Android 13): nothing is tried, on 11-12 too.
         assertTrue(CallAudio.injectMethodsFor(33, unwired = { true }) { true }.isEmpty())
         assertTrue(CallAudio.injectMethodsFor(31, unwired = { true }) { error("not asked below 13") }.isEmpty())

@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.1.2 — 2026-12-23
+
+- iPhone: the keypad's star and hash are as bright as the digits; a long number in Messages is no longer cut short by the
+  SIM's name.
+
 ## 2.1.1 — 2026-12-23
 
 - iPhone, closer to Apple's own screens: larger, bolder keypad at the same height, with the dark green call button; a clear

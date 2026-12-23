@@ -396,13 +396,15 @@ struct KeypadMark: Shape {
 
 /// The digit and its letters; star and hash stand in the middle.
 struct DialKeyLabel: View {
+    @Environment(\.colorScheme) private var scheme
     let key: String
     let letters: String
     let unit: CGFloat
 
     var body: some View {
         if key == "*" || key == "#" {
-            KeypadMark(star: key == "*").frame(width: 24 * unit, height: 24 * unit).accessibilityLabel(Text(verbatim: key))
+            // A plain colour: the glass dims a shape filled with the semantic one, unlike text.
+            KeypadMark(star: key == "*").fill(scheme == .dark ? Color.white : Color.black).frame(width: 24 * unit, height: 24 * unit).accessibilityLabel(Text(verbatim: key))
         } else {
             ZStack {
                 Text(verbatim: key).font(.system(size: 41 * unit, weight: .semibold)).offset(y: -8.5 * unit)

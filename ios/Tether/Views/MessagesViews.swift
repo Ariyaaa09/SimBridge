@@ -287,7 +287,7 @@ struct ConversationRow: View {
                 .padding(.leading, 7.7).padding(.trailing, 12)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(model.displayName(conversation.address)).font(.v(.body).weight(.semibold)).lineLimit(1)
+                    Text(model.displayName(conversation.address)).font(.v(.body).weight(.semibold)).lineLimit(1).layoutPriority(1)
                     if model.isMuted(conversation.thread) {
                         Image(systemName: "moon.fill").font(.v(.caption)).foregroundStyle(.secondary)
                             .accessibilityLabel(Text("Alerts hidden"))
@@ -298,9 +298,17 @@ struct ConversationRow: View {
                     }
                     Spacer(minLength: 0)
                     // Two SIMs: which one, small beside the time, so the rows keep the height they have in Messages.
+                    // A long name or number comes first: beside it only the SIM's slot number is shown.
                     if let sim = model.simName(conversation.last.sub) {
-                        Text(sim).font(.system(size: 10.5, weight: .medium)).foregroundStyle(Color.secondary.opacity(0.8)).lineLimit(1)
-                            .fixedSize()
+                        let slot = (model.sims.first { $0.sub == conversation.last.sub }?.slot ?? 0) + 1
+                        ViewThatFits(in: .horizontal) {
+                            Text(sim).font(.system(size: 10.5, weight: .medium)).fixedSize()
+                            Text(verbatim: "\(slot)").font(.system(size: 10, weight: .semibold)).fixedSize()
+                                .padding(.horizontal, 4).padding(.vertical, 1)
+                                .overlay(RoundedRectangle(cornerRadius: 3.5).stroke(lineWidth: 1))
+                                .accessibilityLabel(Text(sim))
+                        }
+                        .foregroundStyle(Color.secondary.opacity(0.8))
                     }
                     Text(shortTime(conversation.last.date)).font(.v(.subheadline)).foregroundStyle(.secondary).fixedSize()
                     Image(systemName: "chevron.forward").font(.system(size: 13, weight: .semibold)).foregroundStyle(.tertiary)

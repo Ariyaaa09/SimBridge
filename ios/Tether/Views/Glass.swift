@@ -133,7 +133,7 @@ struct CardHeader<Actions: View>: View {
             Text(name).font(.v(.title2).weight(.bold)).multilineTextAlignment(.center).minimumScaleFactor(0.6).lineLimit(2)
                 .shadow(color: .black.opacity(0.35), radius: 3, y: 1)
                 .padding(.top, 21)
-            HStack(spacing: 7) { actions }.padding(.top, 15).padding(.bottom, 13.5)
+            HStack(spacing: 7) { actions }.padding(.top, 14.5).padding(.bottom, 13)
         }
         .frame(maxWidth: .infinity)
         .listRowInsets(EdgeInsets())

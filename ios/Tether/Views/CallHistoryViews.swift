@@ -25,7 +25,8 @@ enum CallText {
 
     static func spoken(_ seconds: Int) -> String {
         let whole = seconds < 60 ? seconds : seconds / 60 * 60   // as Phone: under a minute in seconds, then whole minutes
-        return Duration.seconds(whole).formatted(.units(allowed: seconds < 60 ? [.seconds] : [.hours, .minutes], width: .wide).locale(Fa.locale))
+        let units: Set<Duration.UnitsFormatStyle.Unit> = seconds < 60 ? [.seconds] : [.hours, .minutes]
+        return Duration.seconds(whole).formatted(.units(allowed: units, width: .wide).locale(Fa.locale))
     }
 
     /// "Today · 8:44 PM", "8/29/26 · 12:04 AM"

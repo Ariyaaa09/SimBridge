@@ -87,7 +87,7 @@ struct RecentsView: View {
                             Button { withAnimation { editMode = .active; selected = [] } } label: { Label("Select", systemImage: "checkmark.circle") }
                             Button(role: .destructive) { clearing = true } label: { Label("Clear All Recents", systemImage: "trash") }
                                 .disabled(!model.linkState.isConnected)
-                        } label: { Text("Edit") }
+                        } label: { Text("Edit").fontWeight(.medium) }
                         .tint(.primary)
                         .disabled(model.data.recents.isEmpty)
                         .accessibilityIdentifier("recents.edit")
@@ -248,9 +248,39 @@ struct KeypadView: View {
     var body: some View { WithPerceptionTracking { bodyContent } }
 
     @ViewBuilder private var bodyContent: some View {
-        let side: CGFloat = UIScreen.main.bounds.height < 700 ? 66 : 80
-        VStack(spacing: 19) {
-            Spacer(minLength: 0)
+        GeometryReader { area in
+            WithPerceptionTracking { pad(in: area.frame(in: .global)) }
+        }
+        .overlay(alignment: .topTrailing) {
+            if !number.isEmpty && model.name(for: number) == nil {
+                Button { adding = true } label: { Image(systemName: "person.crop.circle.badge.plus").font(.system(size: 25)) }
+                    .foregroundStyle(.primary).padding(.trailing, 18).padding(.top, 6)
+                    .disabled(!model.linkState.isConnected)
+                    .accessibilityLabel(Text("Add Number")).accessibilityIdentifier("keypad.addNumber")
+            }
+        }
+        .sheet(isPresented: $adding) {
+            AddContactView(phone: number).environment(\.appModel, AppModel.shared).environment(\.router, Router.shared)
+        }
+        .onAppear {
+            if sub == nil { sub = model.keypadSim }
+            #if DEBUG
+            // -TetherDemoKeypad <digits>: a typed number, to check the as-you-type grouping.
+            let args = ProcessInfo.processInfo.arguments
+            if number.isEmpty, let i = args.firstIndex(of: "-TetherDemoKeypad"), i + 1 < args.count { number = args[i + 1] }
+            #endif
+            takeRouted()
+        }
+        .onChangeCompat(of: router.keypadNumber) { _ in takeRouted() }
+    }
+
+    /// Laid out as the iPhone's keypad: every measure is a share of the screen (keys 88 pt on a 440 pt wide one), and
+    /// the call button ends at the same height. [area] is this view's place on the screen.
+    @ViewBuilder private func pad(in area: CGRect) -> some View {
+        let screen = UIScreen.main.bounds
+        let side = min(screen.width * 0.2, screen.height * 0.092)
+        let unit = side / 88
+        VStack(spacing: 0) {
             VStack(spacing: 4) {
                 Text(number.isEmpty ? " " : model.formatted(number))
                     .font(.system(size: 38, weight: .regular))
@@ -276,10 +306,12 @@ struct KeypadView: View {
                 .font(.v(.callout))
             }
             .padding(.horizontal, 32)
-            SimPicker(sub: $sub)
-            VStack(spacing: 19) {
+            .padding(.top, max(0, screen.height * 0.102 - area.minY))
+            Spacer(minLength: 0)
+            SimPicker(sub: $sub).padding(.bottom, 24 * unit)
+            VStack(spacing: 20 * unit) {
                 ForEach(keys.indices, id: \.self) { r in
-                    HStack(spacing: 22) {
+                    HStack(spacing: 24 * unit) {
                         ForEach(keys[r], id: \.0) { k in
                             Button {
                                 if k.0 == "0" && longPressedZero { longPressedZero = false; return }
@@ -287,13 +319,7 @@ struct KeypadView: View {
                                 KeyTone.play(k.0)
                                 number.append(k.0)
                             } label: {
-                                VStack(spacing: -1) {
-                                    Text(k.0).font(.system(size: k.0 == "*" ? 44 : 36, weight: .regular))
-                                        .offset(y: k.0 == "*" ? 7 : 0)
-                                    if k.0 != "*" && k.0 != "#" {
-                                        Text(k.1.isEmpty ? " " : k.1).font(.system(size: 10, weight: .bold)).kerning(2)
-                                    }
-                                }
+                                DialKeyLabel(key: k.0, letters: k.1, unit: unit)
                             }
                             .buttonStyle(DialKeyStyle(side: side))
                             .accessibilityIdentifier("key.\(k.0)")
@@ -304,7 +330,7 @@ struct KeypadView: View {
                 }
             }
             .environment(\.layoutDirection, .leftToRight)
-            HStack(spacing: 22) {
+            HStack(spacing: 24 * unit) {
                 Color.clear.frame(width: side, height: side)
                 // A carrier code (*100#, *140*1#…) is a USSD request, answered in the USSD sheet, not a call.
                 Button {
@@ -313,8 +339,8 @@ struct KeypadView: View {
                     if UssdCode.isValid(number) { model.startUssd(number, sub: sub) } else { model.dial(number, sub: sub) }
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { number = ""; longPressedZero = false }
                 } label: {
-                    Image(systemName: "phone.fill").font(.system(size: 34)).foregroundStyle(.white).accessibilityLabel(Text("Call"))
-                        .frame(width: side, height: side).glass(in: Circle(), tint: .green)
+                    Image(systemName: "phone.fill").font(.system(size: 36 * unit)).foregroundStyle(.white).accessibilityLabel(Text("Call"))
+                        .frame(width: side, height: side).glass(in: Circle(), tint: .dialGreen)
                 }
                 .disabled(!model.linkState.isConnected)
                 .accessibilityIdentifier("keypad.call")
@@ -330,30 +356,10 @@ struct KeypadView: View {
                 .opacity(number.isEmpty ? 0 : 1)
             }
             .environment(\.layoutDirection, .leftToRight)
-            Spacer(minLength: 0)
+            .padding(.top, 25 * unit)
+            .padding(.bottom, max(8, area.maxY - screen.height * 0.834))
         }
-        .frame(maxWidth: .infinity)
-        .overlay(alignment: .topTrailing) {
-            if !number.isEmpty && model.name(for: number) == nil {
-                Button { adding = true } label: { Image(systemName: "person.crop.circle.badge.plus").font(.system(size: 25)) }
-                    .foregroundStyle(.primary).padding(.trailing, 18).padding(.top, 6)
-                    .disabled(!model.linkState.isConnected)
-                    .accessibilityLabel(Text("Add Number")).accessibilityIdentifier("keypad.addNumber")
-            }
-        }
-        .sheet(isPresented: $adding) {
-            AddContactView(phone: number).environment(\.appModel, AppModel.shared).environment(\.router, Router.shared)
-        }
-        .onAppear {
-            if sub == nil { sub = model.keypadSim }
-            #if DEBUG
-            // -TetherDemoKeypad <digits>: a typed number, to check the as-you-type grouping.
-            let args = ProcessInfo.processInfo.arguments
-            if number.isEmpty, let i = args.firstIndex(of: "-TetherDemoKeypad"), i + 1 < args.count { number = args[i + 1] }
-            #endif
-            takeRouted()
-        }
-        .onChangeCompat(of: router.keypadNumber) { _ in takeRouted() }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     /// A number from a link the owner did not call yet (cancelled, or the Android phone was not connected).
@@ -361,6 +367,26 @@ struct KeypadView: View {
         guard let n = router.keypadNumber else { return }
         number = n
         router.keypadNumber = nil
+    }
+}
+
+/// The digit and its letters; star and hash are symbols, centred.
+struct DialKeyLabel: View {
+    let key: String
+    let letters: String
+    let unit: CGFloat
+
+    var body: some View {
+        if key == "*" || key == "#" {
+            Image(systemName: key == "*" ? "asterisk" : "number").resizable().scaledToFit().fontWeight(.bold)
+                .frame(height: (key == "*" ? 22 : 24) * unit).accessibilityLabel(Text(verbatim: key))
+        } else {
+            ZStack {
+                Text(verbatim: key).font(.system(size: 41 * unit, weight: .bold)).offset(y: -8.5 * unit)
+                Text(verbatim: letters).font(.system(size: (letters == "+" ? 17 : 12) * unit, weight: .bold)).kerning(letters == "+" ? 0 : 0.5)
+                    .offset(y: 16.4 * unit)
+            }
+        }
     }
 }
 
@@ -406,7 +432,7 @@ struct CallerInfoSheet: View {
                     unknown(key)
                 }
             }
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() }.tint(.white) } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button { dismiss() } label: { Text("Done").fontWeight(.medium).foregroundStyle(.white) } } }
         }
         .sheet(isPresented: $adding) {
             AddContactView(phone: number).environment(\.appModel, AppModel.shared).environment(\.router, Router.shared)
@@ -416,17 +442,10 @@ struct CallerInfoSheet: View {
     private func unknown(_ key: String) -> some View {
         List {
             Section {
-                VStack(spacing: 18) {
-                    CardAvatar(name: "")
-                    Text(model.displayName(number)).font(.v(.title2).weight(.bold)).minimumScaleFactor(0.6).lineLimit(1)
-                    HStack(spacing: 7) {
-                        CardAction(title: "Message", icon: "message.fill") { dismiss(); Router.shared.write(to: number) }
-                        CardAction(title: "Call", icon: "phone.fill") { dismiss(); model.call(number) }
-                    }
+                CardHeader(name: model.displayName(number), avatarName: "") {
+                    CardAction(title: "Message", icon: "message.fill") { dismiss(); Router.shared.write(to: number) }
+                    CardAction(title: "Call", icon: "phone.fill") { dismiss(); model.call(number) }
                 }
-                .frame(maxWidth: .infinity)
-                .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets())
             }
             Section {
                 ForEach(model.data.recents.filter { PhoneNumber.matchKey($0.num) == key }.prefix(20), id: \.id) { e in
@@ -439,12 +458,12 @@ struct CallerInfoSheet: View {
                     .font(.v(.subheadline))
                 }
             }
-            .listRowBackground(Color.white.opacity(0.10))
+            .listRowBackground(Color.cardBox)
             Section {
                 Button("New contact") { adding = true }.disabled(!model.linkState.isConnected)
                 Button("Copy") { UIPasteboard.general.string = number }
             }
-            .listRowBackground(Color.white.opacity(0.10))
+            .listRowBackground(Color.cardBox)
             Section {
                 if model.isBlocked(number) {
                     Button("Unblock this Caller") { model.setBlocked(number, false) }
@@ -452,7 +471,7 @@ struct CallerInfoSheet: View {
                     Button("Block this Caller", role: .destructive) { confirmBlock = true }
                 }
             }
-            .listRowBackground(Color.white.opacity(0.10))
+            .listRowBackground(Color.cardBox)
             .disabled(!model.linkState.isConnected)
         }
         .cardLook()
@@ -473,8 +492,8 @@ struct CardAction: View {
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: icon).font(.system(size: 21)).foregroundStyle(.white)
-                .frame(width: 57, height: 57)
+            Image(systemName: icon).font(.system(size: 22.5)).foregroundStyle(.white)
+                .frame(width: 62, height: 62)
                 .glass(in: Circle(), fallback: .white.opacity(0.12))
         }
         .accessibilityLabel(Text(title))

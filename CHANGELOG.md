@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.1.1 — 2026-12-23
+
+- iPhone, closer to Apple's own screens: larger, bolder keypad at the same height, with the dark green call button; a clear
+  glass circle, violet boxes and a white Edit on contact cards; in Messages the unread dot is at the edge, the rows have
+  Apple's height, and the SIM's name is small beside the time.
+- Nothing changed on Android: 2.1.0 there works with this version.
+
 ## 2.1.0 — 2026-12-23
 
 - The iPhone app can keep working after it is swiped away (Settings › Work when the app is closed). While the iPhone has

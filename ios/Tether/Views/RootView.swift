@@ -302,9 +302,9 @@ struct Avatar: View {
                     LinearGradient(colors: [Color(red: 0.35, green: 0.34, blue: 0.40), Color(red: 0.19, green: 0.16, blue: 0.30)],
                                    startPoint: .top, endPoint: .bottom)
                     if let text = AvatarImage.initials(name) {
-                        Text(text).font(.system(size: size * 0.42, weight: .semibold, design: .rounded)).foregroundStyle(.white)
+                        Text(text).font(.system(size: size * 0.45, weight: .semibold, design: .rounded)).foregroundStyle(.white)
                     } else {
-                        Image(systemName: "person.fill").font(.system(size: size * 0.5)).foregroundStyle(.white)
+                        Image(systemName: "person.fill").font(.system(size: size * 0.78)).foregroundStyle(.white).offset(y: size * 0.06)
                     }
                 }
             }

@@ -91,7 +91,7 @@ extension AppModel {
             else if args.contains("-TetherDemoRich") { Router.shared.open(thread: 5) }
             else if args.contains("-TetherDemoThread") { Router.shared.open(thread: 1) }
             else if args.contains("-TetherDemoMessages") { Router.shared.tab = .messages }
-            else if args.contains("-TetherDemoContacts") { Router.shared.tab = .contacts }
+            else if args.contains("-TetherDemoContacts") || args.contains("-TetherDemoContact") { Router.shared.tab = .contacts }
             else if args.contains("-TetherDemoKeypad") { Router.shared.tab = .keypad }
             else if args.contains("-TetherDemoRecents") { Router.shared.tab = .recents }
             else if args.contains("-TetherDemoPair") || args.contains("-TetherDemoPairManual") || args.contains("-TetherDemoPhoneTools") || args.contains("-TetherDemoReport") || args.contains("-TetherDemoCallSim") || args.contains("-TetherDemoTextSim") || args.contains("-TetherDemoWake") { Router.shared.tab = .link }

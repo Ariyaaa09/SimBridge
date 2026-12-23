@@ -8,6 +8,9 @@ struct ContactsView: View {
     @State private var adding = false
     @State private var importing = false
     @State private var searching = false
+    #if DEBUG
+    @State private var demoCard = false
+    #endif
 
     var body: some View { WithPerceptionTracking { bodyContent } }
 
@@ -73,7 +76,11 @@ struct ContactsView: View {
             .sheet(isPresented: $adding) { AddContactView().environment(\.appModel, AppModel.shared).environment(\.router, Router.shared) }
             .sheet(isPresented: $importing) { ContactImportView().environment(\.appModel, AppModel.shared).environment(\.router, Router.shared) }
             #if DEBUG
-            .onAppear { if ProcessInfo.processInfo.arguments.contains("-TetherDemoImport") { importing = true } }   // screenshots
+            .onAppear {   // screenshots
+                if ProcessInfo.processInfo.arguments.contains("-TetherDemoImport") { importing = true }
+                if ProcessInfo.processInfo.arguments.contains("-TetherDemoContact") { demoCard = true }
+            }
+            .navigationDestination(isPresented: $demoCard) { if let c = model.data.contacts.dropFirst().first { ContactDetailView(contact: c) } }
             #endif
             }
         }
@@ -183,22 +190,15 @@ struct ContactDetailView: View {
     @ViewBuilder private var bodyContent: some View {
         List {
             Section {
-                VStack(spacing: 18) {
-                    CardAvatar(name: contact.name, photo: contact.photo)
-                    Text(contact.name).font(.v(.title2).weight(.bold)).multilineTextAlignment(.center)
-                    HStack(spacing: 7) {
-                        if let p = contact.phones.first {
-                            CardAction(title: "Message", icon: "message.fill") { openThread(p.n) }
-                            CardAction(title: "Call", icon: "phone.fill") { leave(); model.call(p.n, rememberedFor: p.n) }
-                        }
-                        if let e = contact.emails.first, let url = URL(string: "mailto:\(e)") {
-                            CardAction(title: "Email", icon: "envelope.fill") { UIApplication.shared.open(url) }
-                        }
+                CardHeader(name: contact.name, photo: contact.photo) {
+                    if let p = contact.phones.first {
+                        CardAction(title: "Message", icon: "message.fill") { openThread(p.n) }
+                        CardAction(title: "Call", icon: "phone.fill") { leave(); model.call(p.n, rememberedFor: p.n) }
+                    }
+                    if let e = contact.emails.first, let url = URL(string: "mailto:\(e)") {
+                        CardAction(title: "Email", icon: "envelope.fill") { UIApplication.shared.open(url) }
                     }
                 }
-                .frame(maxWidth: .infinity)
-                .listRowInsets(EdgeInsets())
-                .listRowBackground(Color.clear)
             }
             Section {
                 ForEach(contact.phones, id: \.self) { p in
@@ -206,30 +206,30 @@ struct ContactDetailView: View {
                         VStack(alignment: .leading) {
                             Group {
                                 if let label = p.label, !label.trimmingCharacters(in: .whitespaces).isEmpty { Text(verbatim: label) }
-                                else { Text(LocalizedStringKey(p.type.capitalized)) }
+                                else { Text(LocalizedStringKey(p.type.capitalized)).textCase(.lowercase) }
                             }
-                            .font(.v(.caption)).foregroundStyle(.secondary)
+                            .font(.v(.callout))
                             Text(model.formatted(p.n)).environment(\.layoutDirection, .leftToRight)
                         }
                         Spacer()
-                        Button { leave(); model.call(p.n, rememberedFor: p.n) } label: { Image(systemName: "phone.fill").accessibilityLabel(Text("Call")) }
+                        Button { leave(); model.call(p.n, rememberedFor: p.n) } label: { Image(systemName: "phone.fill").font(.system(size: 13.5)).accessibilityLabel(Text("Call")) }
                             .buttonStyle(.borderless)
                     }
                 }
                 ForEach(contact.emails, id: \.self) { e in
                     VStack(alignment: .leading) {
-                        Text("Email").font(.v(.caption)).foregroundStyle(.secondary)
+                        Text("Email").textCase(.lowercase).font(.v(.callout))
                         Text(e)
                     }
                 }
             }
-            .listRowBackground(Color.white.opacity(0.10))
+            .listRowBackground(Color.cardBox)
             Section {
                 Button(contact.starred ? "Remove from Favourites" : "Add to Favourites") { model.setStarred(contact.id, !contact.starred) }
                     .disabled(!model.linkState.isConnected)
                     .accessibilityIdentifier("contact.star")
             }
-            .listRowBackground(Color.white.opacity(0.10))
+            .listRowBackground(Color.cardBox)
             if !contact.phones.isEmpty {
                 Section {
                     // Like Contacts: one row for the whole contact (all of its numbers).
@@ -243,7 +243,7 @@ struct ContactDetailView: View {
                     .disabled(!model.linkState.isConnected)
                     .accessibilityIdentifier("contact.block")
                 }
-                .listRowBackground(Color.white.opacity(0.10))
+                .listRowBackground(Color.cardBox)
             }
         }
         .cardLook()
@@ -256,7 +256,8 @@ struct ContactDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .navigationBarTrailing) {
-                Button("Edit") { editing = true }.tint(.white).disabled(!model.linkState.isConnected)
+                // White by its own style: a tint here loses to the tab bar's blue on a pushed card.
+                Button { editing = true } label: { Text("Edit").fontWeight(.medium).foregroundStyle(.white) }.disabled(!model.linkState.isConnected)
                     .accessibilityIdentifier("contact.edit")
             }
         }

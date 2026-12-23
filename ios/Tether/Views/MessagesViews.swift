@@ -98,8 +98,12 @@ struct MessagesView: View {
                         .accessibilityIdentifier("searchHit.\(m.id)")
                     }
                 } else {
-                    ForEach(visibleConversations) { c in
+                    let rows = visibleConversations
+                    ForEach(rows) { c in
                         NavigationLink(value: c.thread) { ConversationRow(conversation: c) }.ownChevron()
+                            // On the link, not inside its label, where the list does not see them.
+                            .listRowInsets(EdgeInsets(top: 0, leading: 7.7, bottom: 0, trailing: 20))
+                            .listRowSeparator(c.thread == rows.first?.thread ? .hidden : .automatic, edges: .top)
                             .accessibilityIdentifier("conversation.\(c.thread)")
                             .swipeActions(edge: .leading) {
                                 if c.unread > 0 {
@@ -179,7 +183,7 @@ struct MessagesView: View {
                                 .disabled(model.conversations.isEmpty)
                             Button { model.markAllRead() } label: { Label("Read All", systemImage: "envelope.open") }
                                 .disabled(model.unreadTotal == 0)
-                        } label: { Text("Edit") }
+                        } label: { Text("Edit").fontWeight(.medium) }
                         .tint(.primary)
                         .accessibilityIdentifier("messages.edit")
                         }
@@ -276,12 +280,13 @@ struct ConversationRow: View {
     var body: some View { WithPerceptionTracking { bodyContent } }
 
     @ViewBuilder private var bodyContent: some View {
-        HStack(spacing: 10) {
-            // Unread marker, where Messages puts it.
-            Circle().fill(conversation.unread > 0 ? Color.blue : Color.clear).frame(width: 10, height: 10)
-            Avatar(name: model.displayName(conversation.address), photo: model.photo(for: conversation.address), size: 41)
+        HStack(spacing: 0) {
+            // Unread marker, at the very edge as in Messages.
+            Circle().fill(conversation.unread > 0 ? Color.blue : Color.clear).frame(width: 10.6, height: 10.6)
+            Avatar(name: model.displayName(conversation.address), photo: model.photo(for: conversation.address), size: 45)
+                .padding(.leading, 7.7).padding(.trailing, 12)
             VStack(alignment: .leading, spacing: 2) {
-                HStack(alignment: .firstTextBaseline) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text(model.displayName(conversation.address)).font(.v(.body).weight(.semibold)).lineLimit(1)
                     if model.isMuted(conversation.thread) {
                         Image(systemName: "moon.fill").font(.v(.caption)).foregroundStyle(.secondary)
@@ -291,24 +296,29 @@ struct ConversationRow: View {
                         Image(systemName: "hand.raised.fill").font(.v(.caption)).foregroundStyle(.secondary)
                             .accessibilityLabel(Text("Blocked"))
                     }
-                    Spacer()
-                    Text(shortTime(conversation.last.date)).font(.v(.subheadline)).foregroundStyle(.secondary)
+                    Spacer(minLength: 0)
+                    // Two SIMs: which one, small beside the time, so the rows keep the height they have in Messages.
+                    if let sim = model.simName(conversation.last.sub) {
+                        Text(sim).font(.system(size: 10.5, weight: .medium)).foregroundStyle(.tertiary).lineLimit(1)
+                            .fixedSize()
+                    }
+                    Text(shortTime(conversation.last.date)).font(.v(.subheadline)).foregroundStyle(.secondary).fixedSize()
                     Image(systemName: "chevron.forward").font(.system(size: 13, weight: .semibold)).foregroundStyle(.tertiary)
+                        .padding(.leading, 4)
                 }
                 // On the side its own language starts from, as Messages does.
                 let preview = MessageText.plain(conversation.last.body)
                 Text(preview).font(.v(.subheadline)).foregroundStyle(.secondary).lineLimit(2)
                     .multilineTextAlignment(.leading)
-                    .frame(maxWidth: .infinity, minHeight: 38, alignment: .topLeading)
+                    .frame(maxWidth: .infinity, alignment: .topLeading)
                     .environment(\.layoutDirection, TextSide.rightToLeft(preview) ? .rightToLeft : .leftToRight)
-                if let sim = model.simName(conversation.last.sub) {
-                    HStack(spacing: 4) { Image(systemName: "simcard"); Text(sim) }.font(.v(.caption2)).foregroundStyle(.secondary)
-                }
+                Spacer(minLength: 0)
             }
+            .padding(.top, 13)
         }
-        .padding(.vertical, 2)
-        .listRowInsets(EdgeInsets(top: 6, leading: 8, bottom: 6, trailing: 14))
-        .alignmentGuide(.listRowSeparatorLeading) { _ in 71 }
+        .frame(minHeight: 93.4)
+        .alignmentGuide(.listRowSeparatorLeading) { _ in 75.3 }
+        .alignmentGuide(.listRowSeparatorTrailing) { $0.width + 4 }
     }
 }
 

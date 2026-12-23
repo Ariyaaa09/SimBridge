@@ -29,9 +29,10 @@ jobs:
       - name: Build for the Simulator
         working-directory: ios
         run: |
-          set -o pipefail
           xcodebuild -project Tether.xcodeproj -scheme Tether -configuration Debug -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath build -skipMacroValidation CODE_SIGNING_ALLOWED=NO build -quiet 2>&1 | grep -E 'error|\*\*' | sort -u || true
+            -derivedDataPath build -skipMacroValidation CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS=$(uname -m) \
+            build-for-testing -quiet > log.txt 2>&1 || {
+              grep -E 'error:' log.txt | sort -u | sed "s#$PWD/##" | head -40 | while read -r l; do echo "::error::$l"; done; exit 1; }
           test -f build/Build/Products/Debug-iphonesimulator/Tether.app/Tether
       - name: Pictures
         run: |
@@ -63,12 +64,11 @@ jobs:
           shot history -TetherDemoContact -TetherDemoPhoto -TetherDemoHistory
           find ~/Library/Logs/DiagnosticReports -name 'Tether*' -exec cp {} out/ \; 2>/dev/null || true
       - name: Unit tests of the photos and the copied contacts
-        if: always()
         working-directory: ios
         run: |
           dev=$(xcrun simctl list devices available | grep -E 'iPhone [0-9]+ Pro Max \(' | tail -1 | grep -oE '[0-9A-F-]{36}')
           xcodebuild -project Tether.xcodeproj -scheme Tether -destination "id=$dev" -derivedDataPath build -skipMacroValidation \
-            CODE_SIGNING_ALLOWED=NO test -only-testing:TetherTests/ContactPhotosTests -only-testing:TetherTests/ContactsMirrorTests 2>&1 \
+            CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS=$(uname -m) test-without-building -only-testing:TetherTests/ContactPhotosTests -only-testing:TetherTests/ContactsMirrorTests 2>&1 \
             | grep -E "error:|Test Case|Executed|\*\*" | tail -40 | tee ../out/tests.txt
       - uses: actions/upload-artifact@v7
         if: always()

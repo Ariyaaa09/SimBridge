@@ -31,9 +31,9 @@ extension View {
     }
 
     /// The dark card a contact is shown on.
-    func cardLook(_ picture: PersonPicture? = nil, size: CardSize = .contacts) -> some View {
+    func cardLook(_ picture: PersonPicture? = nil, size: CardSize = .contacts, dim: Bool = false) -> some View {
         scrollContentBackground(.hidden)
-            .background(PersonBackdrop(picture: picture).ignoresSafeArea())
+            .background(PersonBackdrop(picture: picture, place: dim ? .list : .card).ignoresSafeArea())
             .environment(\.colorScheme, .dark)
             .toolbarColorScheme(.dark, for: .navigationBar)
             .toolbarBackground(.hidden, for: .navigationBar)
@@ -83,18 +83,22 @@ struct Backdrop: View {
 
 /// Behind a card or a call: the person's poster, the colour of their letters, or the violet.
 struct PersonBackdrop: View {
+    enum Place { case card, call, list }
     let picture: PersonPicture?
-    var call = false
+    var place = Place.card
 
     var body: some View {
         if let id = picture?.id, picture?.photo != nil, let image = AppModel.shared.photos.poster(id) {
             GeometryReader { g in
                 let w = g.size.width, h = w / PhotoFrame.poster
                 // On a card the face moves up to make room for the boxes, and the photo runs out into the dark under them.
-                let up = call ? 0 : h * 0.149
+                let up = h * 0.149
                 ZStack(alignment: .top) {
                     Color.black
-                    if call {
+                    if place == .list {   // text all over it: only the photo's colours are left
+                        Image(uiImage: image).resizable().scaledToFill().frame(width: w, height: g.size.height).blur(radius: 60, opaque: true)
+                        Color.black.opacity(0.5)
+                    } else if place == .call {
                         Image(uiImage: image).resizable().scaledToFill().frame(width: w, height: g.size.height).clipped()
                         LinearGradient(stops: [.init(color: .black.opacity(0.4), location: 0), .init(color: .clear, location: 0.3),
                                                .init(color: .clear, location: 0.45), .init(color: .black.opacity(0.6), location: 0.85)],

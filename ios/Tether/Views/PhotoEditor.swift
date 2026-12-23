@@ -143,6 +143,7 @@ struct PictureEditor: View {
         VStack(spacing: 0) {
             bar(leading: { round("xmark", "Cancel", ink: .black) { dismiss() } }, middle: { EmptyView() }, trailing: { EmptyView() })
             ScrollView {
+                VStack(spacing: 0) {
                 Text("Choose an Avatar").font(.v(.headline)).foregroundStyle(.black).padding(.top, 26)
                 HStack(alignment: .top, spacing: 26) {
                     source("Photos", "photo.on.rectangle.angled", [183, 208, 234], [125, 173, 228]) { picking = true }
@@ -155,6 +156,7 @@ struct PictureEditor: View {
                         .accessibilityLabel(Text("Monogram"))
                 }
                 .padding(.top, 34)
+                }
             }
         }
         .background(Color(white: 0.58).ignoresSafeArea())
@@ -197,6 +199,7 @@ struct PictureEditor: View {
                 Label("Move and Scale", systemImage: "crop").font(.v(.subheadline).weight(.semibold)).foregroundStyle(.white.opacity(0.7))
                     .frame(height: 44).padding(.top, 12)
                 ScrollView {
+                    VStack(spacing: 0) {
                     Text("Suggestions").font(.v(.title3).weight(.bold)).frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, 20).padding(.top, 14).padding(.bottom, 6)
                     circles(shot.previews, id: \.tone) { p in
@@ -205,6 +208,7 @@ struct PictureEditor: View {
                                 .overlay { if p.tone == shot.tone { Circle().stroke(.white, lineWidth: 3) } }
                         }
                         .accessibilityLabel(Text(verbatim: p.tone.rawValue.capitalized))
+                    }
                     }
                 }
             } else { Spacer() }
@@ -221,6 +225,7 @@ struct PictureEditor: View {
                     .padding(4).frame(height: 49).glass(in: Capsule(), fallback: .white.opacity(0.14))
             }, trailing: { round("checkmark", "Done") { if let shot { finish { shot.draft } } } })
             ScrollView {
+                VStack(spacing: 0) {
                 if let shot {
                     Group {
                         if poster {
@@ -250,6 +255,7 @@ struct PictureEditor: View {
                 circles(Array(PersonPicture.Look.suggestions.prefix(4)), id: \.self, columns: 4, spacing: 10) { l in
                     Button { look = l; page = .monogram } label: { Image(uiImage: l.image(name: name, side: 300)).resizable().clipShape(Circle()) }
                         .accessibilityLabel(Text("Monogram"))
+                }
                 }
             }
         }
@@ -295,6 +301,7 @@ struct PictureEditor: View {
                 trailing: { round("checkmark", "Done") { let l = look, n = name; finish { PictureDraft(picture: PersonPicture(look: l), avatar: l.image(name: n)) } } })
             Image(uiImage: look.image(name: name)).resizable().frame(width: 220, height: 220).clipShape(Circle()).padding(.top, 24)
             ScrollView {
+                VStack(spacing: 0) {
                 if page == .emoji {
                     circles(Self.emojis, id: \.self, columns: 6, spacing: 10) { e in
                         Button { look.emoji = e } label: {
@@ -318,6 +325,7 @@ struct PictureEditor: View {
                             .overlay { if look.top == c.element.0 { Circle().stroke(.white, lineWidth: 3) } }
                     }
                     .accessibilityLabel(Text("Color \(c.offset + 1)"))
+                }
                 }
             }
         }
@@ -472,7 +480,7 @@ extension PhotoShot {
             let smile = UIBezierPath(arcCenter: CGPoint(x: 750, y: 1020), radius: 90, startAngle: .pi * 0.2, endAngle: .pi * 0.8, clockwise: true)
             smile.lineWidth = 16; smile.lineCapStyle = .round; smile.stroke()
         }
-        let face = CGRect(x: 530 / 1500, y: 700 / 2000, width: 440 / 1500, height: 480 / 2000)
+        let face = CGRect(x: 0.353, y: 0.35, width: 0.293, height: 0.24)   // of the size (CGRect also takes Ints: 530 / 1500 would be 0)
         return PhotoShot(image, .init(avatar: PhotoFrame.first(size: size, aspect: 1, face: face, share: 0.42, height: 0.5),
                                       poster: PhotoFrame.first(size: size, aspect: PhotoFrame.poster, face: face, share: 0.39, height: 0.42),
                                       tone: PhotoTone.natural.rawValue))

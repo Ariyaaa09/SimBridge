@@ -23,10 +23,6 @@ jobs:
           x=$(ls -d /Applications/Xcode_*.app | grep -v -i beta | sort -V | tail -1)
           echo "DEVELOPER_DIR=$x/Contents/Developer" >> "$GITHUB_ENV"
           DEVELOPER_DIR=$x/Contents/Developer xcrun simctl list runtimes
-      - name: Tests of what was added here
-        run: |
-          set -o pipefail
-          cd ios/TetherCore && swift test --filter 'WakeBeaconTests|PersonPictureTests' 2>&1 | tail -25
       - run: brew install xcodegen && cd ios && xcodegen generate --quiet
       - name: Build for the Simulator
         working-directory: ios
@@ -53,17 +49,16 @@ jobs:
           shot() { n=$1; shift
             xcrun simctl terminate "$dev" "$id" 2>/dev/null || true
             xcrun simctl launch "$dev" "$id" -TetherDemo -TetherDemoQuiet -TetherDemoLinked "$@" -AppleLanguages '(en)' -AppleLocale en_US
-            sleep 25; xcrun simctl io "$dev" screenshot "out/$n.png"; }
+            sleep ${wait:-25}; xcrun simctl io "$dev" screenshot "out/$n.png"; }
           shot warmup -TetherDemoRecents
           shot calls-card -TetherDemoRecents -TetherDemoCard
-          shot contact -TetherDemoContact
-          shot edit -TetherDemoContact -TetherDemoEdit
+          wait=45   # deeper pages: a slow Simulator needs its time
           shot photo-contact -TetherDemoContact -TetherDemoPhoto
-          shot photo-call -TetherDemoCall -TetherDemoPhoto
-          shot photo-messages -TetherDemoMessages -TetherDemoPhoto
-          for p in choose crop review monogram emoji poster; do shot "picture-$p" -TetherDemoContact -TetherDemoEdit -TetherDemoPicture $p; done
-          shot picture-review-poster -TetherDemoContact -TetherDemoEdit -TetherDemoPicture review -TetherDemoPoster
           shot history -TetherDemoContact -TetherDemoPhoto -TetherDemoHistory
+          shot edit -TetherDemoContact -TetherDemoEdit -TetherDemoPhoto
+          for p in choose crop monogram emoji poster; do shot "picture-$p" -TetherDemoContact -TetherDemoEdit -TetherDemoPicture $p; done
+          shot picture-review-poster -TetherDemoContact -TetherDemoEdit -TetherDemoPicture review -TetherDemoPoster
+          shot photo-call -TetherDemoCall -TetherDemoPhoto
           find ~/Library/Logs/DiagnosticReports -name 'Tether*' -exec cp {} out/ \; 2>/dev/null || true
       - name: Unit tests of the photos and the copied contacts
         working-directory: ios
@@ -72,6 +67,10 @@ jobs:
           xcodebuild -project Tether.xcodeproj -scheme Tether -destination "id=$dev" -derivedDataPath build -skipMacroValidation \
             CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS=$(uname -m) test-without-building -only-testing:TetherTests/ContactPhotosTests -only-testing:TetherTests/ContactsMirrorTests 2>&1 \
             | grep -E "error:|Test Case|Executed|\*\*" | tail -40 | tee ../out/tests.txt
+      - name: Tests of what was added here
+        run: |
+          set -o pipefail
+          cd ios/TetherCore && swift test --filter 'WakeBeaconTests|PersonPictureTests' 2>&1 | tail -25
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: screens, path: out }

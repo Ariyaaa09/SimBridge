@@ -46,6 +46,7 @@ final class PersonPictureTests: XCTestCase {
                 }
             }
         }
+        XCTAssertEqual(PhotoFrame.first(size: wide, aspect: 1, face: .zero, share: 0.42, height: 0.5), round, "no face at all")
         let face = CGRect(x: 0.4, y: 0.4, width: 0.1, height: 0.13)
         let close = PhotoFrame.first(size: wide, aspect: 1, face: face, share: 0.42, height: 0.5)
         XCTAssertEqual(close.midX, face.midX, accuracy: 0.001)

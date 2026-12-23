@@ -49,7 +49,7 @@ struct InCallView: View {
         ZStack {
             Color.black
             if let picture = model.picture(for: call.number) {
-                PersonBackdrop(picture: picture, call: true)
+                PersonBackdrop(picture: picture, place: .call)
             } else if let img = photo(call) {
                 // Like a contact poster: the caller's photo fills the screen, softened so the controls stay readable.
                 GeometryReader { geo in

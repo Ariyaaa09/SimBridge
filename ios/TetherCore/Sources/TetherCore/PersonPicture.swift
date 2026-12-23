@@ -77,9 +77,9 @@ public enum PhotoFrame {
     /// the middle; with one ([face], shares of the photo) the face takes [share] of the width, its middle [height] down.
     public static func first(size: CGSize, aspect: CGFloat, face: CGRect?, share: CGFloat, height: CGFloat) -> CGRect {
         guard size.width > 0, size.height > 0 else { return CGRect(x: 0, y: 0, width: 1, height: 1) }
-        let shape = size.width / size.height
+        let shape = size.width / size.height, face = face.flatMap { $0.width > 0 ? $0 : nil }
         var w = min(1, aspect / shape)
-        if let face, face.width > 0 { w = min(w, max(face.width / share, w / 4)) }   // a far away face is not blown up without end
+        if let face { w = min(w, max(face.width / share, w / 4)) }   // a far away face is not blown up without end
         let h = min(1, w * shape / aspect)
         let x = (face?.midX ?? 0.5) - w / 2
         let y = face.map { $0.midY - h * height } ?? (1 - h) / 2

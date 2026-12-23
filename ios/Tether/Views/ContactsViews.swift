@@ -214,7 +214,7 @@ struct ContactDetailView: View {
             Section {
                 ForEach(contact.phones, id: \.self) { p in
                     HStack {
-                        VStack(alignment: .leading) {
+                        VStack(alignment: .leading, spacing: 0.5) {
                             HStack(spacing: 5) {
                                 Group {
                                     if let label = p.label, !label.trimmingCharacters(in: .whitespaces).isEmpty { Text(verbatim: label) }
@@ -222,7 +222,7 @@ struct ContactDetailView: View {
                                 }
                                 .font(.v(.subheadline)).foregroundStyle(note)
                                 if fromCalls, let last = calls.first, PhoneNumber.matchKey(last.num) == PhoneNumber.matchKey(p.n) {
-                                    Text("RECENT").font(.system(size: 10.5, weight: .semibold)).foregroundStyle(Color.p3(40, 24, 66))
+                                    Text("RECENT").font(.system(size: 9.5, weight: .semibold)).foregroundStyle(Color.p3(40, 24, 66))
                                         .padding(.horizontal, 4).frame(height: 13).background(note, in: RoundedRectangle(cornerRadius: 3))
                                 }
                             }
@@ -434,10 +434,10 @@ struct EditContactView: View {
             .navigationTitle("Edit contact")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button { dismiss() } label: { Image(systemName: "xmark").accessibilityLabel(Text("Cancel")) }.tint(.primary) }
+                ToolbarItem(placement: .cancellationAction) { Button { dismiss() } label: { Image(systemName: "xmark").fontWeight(.semibold).accessibilityLabel(Text("Cancel")) }.tint(.primary) }
                 ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1) }   // no title, as in Contacts
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(action: save) { Image(systemName: "checkmark").accessibilityLabel(Text("Done")) }
+                    Button(action: save) { Image(systemName: "checkmark").fontWeight(.semibold).accessibilityLabel(Text("Done")) }
                         .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || !(photo != nil || (linked && edited)))
                 }
             }
@@ -498,9 +498,13 @@ private struct AddRow: View {
 }
 
 private extension View {
+    @ViewBuilder func editorSpacing() -> some View {
+        if #available(iOS 17, *) { listSectionSpacing(16).contentMargins(.top, 0, for: .scrollContent) } else { self }
+    }
+
     /// Dark boxes on a lighter page, as in Contacts' editor (in light mode the usual grey and white).
     func editorLook() -> some View {
-        scrollContentBackground(.hidden)
+        editorSpacing().scrollContentBackground(.hidden)
             .background(Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? .systemGray5 : .systemGroupedBackground }).ignoresSafeArea())
     }
 }

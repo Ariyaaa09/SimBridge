@@ -53,7 +53,7 @@ struct CallLine: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
-            VStack(alignment: .leading, spacing: 1) {
+            VStack(alignment: .leading, spacing: 3) {
                 Text(CallText.kind(call.type)).foregroundStyle(CallText.isMissed(call.type) ? Color.red : .white)
                 if let length = CallText.length(call) { Text(length).foregroundStyle(.white.opacity(0.5)) }
             }
@@ -112,7 +112,7 @@ struct CallHistoryView: View {
             .listRowBackground(Color.box(on: picture))
         }
         .accessibilityIdentifier("history.list")
-        .cardLook(picture)
+        .cardLook(picture, dim: true)
         .navigationTitle("Call History")
         .navigationBarTitleDisplayMode(.inline)
     }

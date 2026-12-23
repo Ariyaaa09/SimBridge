@@ -30,7 +30,7 @@ struct ContactsView: View {
                         ForEach(group.contacts) { c in
                             NavigationLink { ContactDetailView(contact: c) } label: {
                                 HStack(spacing: 15) {
-                                    Avatar(name: c.name, photo: c.photo, size: 41)
+                                    Avatar(name: c.name, photo: model.photo(of: c), size: 41)
                                     Text(c.name).fontWeight(.semibold)
                                 }
                                 .padding(.vertical, 6)
@@ -146,7 +146,7 @@ struct FavouriteRow: View {
     @ViewBuilder private var bodyContent: some View {
         HStack(spacing: 12) {
             HStack(spacing: 15) {
-                Avatar(name: contact.name, photo: contact.photo, size: 41)
+                Avatar(name: contact.name, photo: model.photo(of: contact), size: 41)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(contact.name).fontWeight(.semibold)
                     if let p = contact.phones.first {
@@ -177,59 +177,76 @@ struct ContactDetailView: View {
     /// The contact as it was when the row was tapped; the live copy follows edits and re-syncs.
     let original: Contact
     @State private var editing = false
+    #if DEBUG
+    @State private var demoHistory = false
+    #endif
     @State private var confirmBlock = false
 
     /// Closes the sheet the card is shown in, before a call or a conversation opens.
     private let leave: () -> Void
+    /// Opened from a call: roomier, and the number of the last call is marked, as in Phone.
+    private let fromCalls: Bool
 
-    init(contact: Contact, leave: @escaping () -> Void = {}) { original = contact; self.leave = leave }
+    init(contact: Contact, fromCalls: Bool = false, leave: @escaping () -> Void = {}) { original = contact; self.fromCalls = fromCalls; self.leave = leave }
     private var contact: Contact { model.data.contacts.first { $0.id == original.id } ?? original }
 
     var body: some View { WithPerceptionTracking { bodyContent } }
 
     @ViewBuilder private var bodyContent: some View {
+        let picture = model.pictures[contact.id]
+        let size: CardSize = fromCalls ? .calls : .contacts
+        let calls = model.history(contact.phones.map(\.n))
+        let box = Color.box(on: picture)
+        let note = picture == nil ? Color.cardNote : .white.opacity(0.7)
         List {
             Section {
-                CardHeader(name: contact.name, photo: contact.photo) {
+                CardHeader(name: contact.name, photo: contact.photo, picture: picture, size: size) {
                     if let p = contact.phones.first {
-                        CardAction(title: "Message", icon: "message.fill") { openThread(p.n) }
-                        CardAction(title: "Call", icon: "phone.fill") { leave(); model.call(p.n, rememberedFor: p.n) }
+                        CardAction(title: "Message", icon: "message.fill", side: size.action) { openThread(p.n) }
+                        CardAction(title: "Call", icon: "phone.fill", side: size.action) { leave(); model.call(p.n, rememberedFor: p.n) }
                     }
                     if let e = contact.emails.first, let url = URL(string: "mailto:\(e)") {
-                        CardAction(title: "Email", icon: "envelope.fill") { UIApplication.shared.open(url) }
+                        CardAction(title: "Email", icon: "envelope.fill", side: size.action) { UIApplication.shared.open(url) }
                     }
                 }
             }
+            CallHistoryBox(title: contact.name, calls: calls, picture: picture)
             Section {
                 ForEach(contact.phones, id: \.self) { p in
                     HStack {
                         VStack(alignment: .leading) {
-                            Group {
-                                if let label = p.label, !label.trimmingCharacters(in: .whitespaces).isEmpty { Text(verbatim: label) }
-                                else { Text(LocalizedStringKey(p.type.capitalized)).textCase(.lowercase) }
+                            HStack(spacing: 5) {
+                                Group {
+                                    if let label = p.label, !label.trimmingCharacters(in: .whitespaces).isEmpty { Text(verbatim: label) }
+                                    else { Text(LocalizedStringKey(p.type.capitalized)).textCase(.lowercase) }
+                                }
+                                .font(.v(.subheadline)).foregroundStyle(note)
+                                if fromCalls, let last = calls.first, PhoneNumber.matchKey(last.num) == PhoneNumber.matchKey(p.n) {
+                                    Text("RECENT").font(.system(size: 10.5, weight: .semibold)).foregroundStyle(Color.p3(40, 24, 66))
+                                        .padding(.horizontal, 4).frame(height: 13).background(note, in: RoundedRectangle(cornerRadius: 3))
+                                }
                             }
-                            .font(.v(.subheadline))
                             Text(model.formatted(p.n)).environment(\.layoutDirection, .leftToRight)
                         }
                         Spacer()
-                        Button { leave(); model.call(p.n, rememberedFor: p.n) } label: { Image(systemName: "phone.fill").font(.system(size: 13.5)).accessibilityLabel(Text("Call")) }
+                        Button { leave(); model.call(p.n, rememberedFor: p.n) } label: { Image(systemName: "phone.fill").font(.system(size: 13.5)).foregroundStyle(note).accessibilityLabel(Text("Call")) }
                             .buttonStyle(.borderless)
                     }
                 }
                 ForEach(contact.emails, id: \.self) { e in
                     VStack(alignment: .leading) {
-                        Text("Email").textCase(.lowercase).font(.v(.subheadline))
+                        Text("Email").textCase(.lowercase).font(.v(.subheadline)).foregroundStyle(note)
                         Text(e)
                     }
                 }
             }
-            .listRowBackground(Color.cardBox)
+            .listRowBackground(box)
             Section {
                 Button(contact.starred ? "Remove from Favourites" : "Add to Favourites") { model.setStarred(contact.id, !contact.starred) }
                     .disabled(!model.linkState.isConnected)
                     .accessibilityIdentifier("contact.star")
             }
-            .listRowBackground(Color.cardBox)
+            .listRowBackground(box)
             if !contact.phones.isEmpty {
                 Section {
                     // Like Contacts: one row for the whole contact (all of its numbers).
@@ -243,10 +260,10 @@ struct ContactDetailView: View {
                     .disabled(!model.linkState.isConnected)
                     .accessibilityIdentifier("contact.block")
                 }
-                .listRowBackground(Color.cardBox)
+                .listRowBackground(box)
             }
         }
-        .cardLook()
+        .cardLook(picture, size: size)
         .accessibilityIdentifier("contact.detail")
         .confirmationDialog(contact.name, isPresented: $confirmBlock, titleVisibility: .visible) {
             Button("Block Contact", role: .destructive) { for p in contact.phones { model.setBlocked(p.n, true) } }
@@ -257,11 +274,18 @@ struct ContactDetailView: View {
         .toolbar {
             ToolbarItem(placement: .navigationBarTrailing) {
                 // White by its own style: a tint here loses to the tab bar's blue on a pushed card.
-                Button { editing = true } label: { Text("Edit").fontWeight(.medium).foregroundStyle(.white) }.disabled(!model.linkState.isConnected)
+                Button { editing = true } label: { Text("Edit").fontWeight(.medium).foregroundStyle(.white) }
                     .accessibilityIdentifier("contact.edit")
             }
         }
-        .sheet(isPresented: $editing) {
+        #if DEBUG
+        .onAppear {   // screenshots
+            if ProcessInfo.processInfo.arguments.contains("-TetherDemoEdit") { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { editing = true } }
+            if ProcessInfo.processInfo.arguments.contains("-TetherDemoHistory") { DispatchQueue.main.asyncAfter(deadline: .now() + 3) { demoHistory = true } }
+        }
+        .navigationDestination(isPresented: $demoHistory) { CallHistoryView(numbers: contact.phones.map(\.n), title: contact.name, picture: picture) }
+        #endif
+        .fullScreenCover(isPresented: $editing) {
             EditContactView(contact: contact).environment(\.appModel, AppModel.shared).environment(\.router, Router.shared)
         }
     }
@@ -281,12 +305,14 @@ struct AddContactView: View {
     @State private var phone: String
     @State private var type = "mobile"
     @State private var email = ""
+    @State private var photo: PictureChange?
 
     var body: some View { WithPerceptionTracking { bodyContent } }
 
     @ViewBuilder private var bodyContent: some View {
         NavigationStack {
             Form {
+                Section { PictureField(name: name, change: $photo) }
                 Section { TextField("Name", text: $name) }
                 Section {
                     TextField("Phone", text: $phone).keyboardType(.phonePad)
@@ -299,12 +325,14 @@ struct AddContactView: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .keyboardDoneButton()
+            .editorLook()
             .navigationTitle("New contact")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
+                        if let photo { model.setPicture(photo, id: -1, name: name, phones: [Phone(n: phone)]) }
                         model.addContact(name: name, phones: phone.isEmpty ? [] : [Phone(n: phone, type: type)],
                                          emails: email.isEmpty ? [] : [email])
                         dismiss()
@@ -329,6 +357,8 @@ struct EditContactView: View {
     @State private var name = ""
     @State private var phones: [PhoneRow] = []
     @State private var emails: [EmailRow] = []
+    @State private var photo: PictureChange?
+    @State private var before: Entered?
     private let types = ["mobile", "home", "work", "main", "other"]
 
     /// Picker tag for "keep the custom kind" (never sent: it goes out as type "other" with the label).
@@ -346,54 +376,69 @@ struct EditContactView: View {
 
     @ViewBuilder private var bodyContent: some View {
         NavigationStack {
+            let linked = model.linkState.isConnected
             Form {
                 Section {
-                    HStack { Spacer(); Avatar(name: name.isEmpty ? contact.name : name, photo: contact.photo, size: 80); Spacer() }
-                        .listRowBackground(Color.clear)
-                    TextField("Name", text: $name)
+                    PictureField(name: name.isEmpty ? contact.name : name, current: model.pictures[contact.id], android: contact.photo, change: $photo)
                 }
+                Section { TextField("Name", text: $name) }.disabled(!linked)
                 Section {
                     ForEach($phones) { $p in
-                        HStack {
-                            Picker("", selection: $p.type) {
-                                if let label = p.label { Text(verbatim: label).tag(Self.custom) }
-                                ForEach(types, id: \.self) { Text(LocalizedStringKey($0.capitalized)).tag($0) }
+                        HStack(spacing: 17) {
+                            RemoveButton { phones.removeAll { $0.id == p.id } }
+                            Menu {
+                                Picker("", selection: $p.type) {
+                                    if let label = p.label { Text(verbatim: label).tag(Self.custom) }
+                                    ForEach(types, id: \.self) { Text(LocalizedStringKey($0.capitalized)).tag($0) }
+                                }
+                            } label: {
+                                HStack(spacing: 7) {
+                                    Group {
+                                        if p.type == Self.custom, let label = p.label { Text(verbatim: label) }
+                                        else { Text(LocalizedStringKey(p.type.capitalized)).textCase(.lowercase) }
+                                    }
+                                    .font(.v(.subheadline)).foregroundStyle(Color.accentColor).lineLimit(1)
+                                    Image(systemName: "chevron.forward").font(.system(size: 13, weight: .semibold)).foregroundStyle(Color(.systemGray2))
+                                }
+                                .frame(minWidth: 80, alignment: .trailing)
                             }
-                            .labelsHidden().fixedSize()
+                            Divider()
                             TextField("Phone", text: $p.number).keyboardType(.phonePad)
                                 .environment(\.layoutDirection, .leftToRight)
                         }
                     }
                     .onDelete { phones.remove(atOffsets: $0) }
-                    Button { phones.append(PhoneRow(number: "", type: "mobile")) } label: {
-                        Label("Add phone", systemImage: "plus.circle.fill")
-                    }
+                    AddRow(title: "Add phone") { phones.append(PhoneRow(number: "", type: "mobile")) }
                 }
+                .disabled(!linked)
                 Section {
                     ForEach($emails) { $e in
-                        TextField("Email", text: $e.address).keyboardType(.emailAddress).textInputAutocapitalization(.never)
+                        HStack(spacing: 17) {
+                            RemoveButton { emails.removeAll { $0.id == e.id } }
+                            TextField("Email", text: $e.address).keyboardType(.emailAddress).textInputAutocapitalization(.never)
+                        }
                     }
                     .onDelete { emails.remove(atOffsets: $0) }
-                    Button { emails.append(EmailRow(address: "")) } label: {
-                        Label("Add email", systemImage: "plus.circle.fill")
-                    }
+                    AddRow(title: "Add email") { emails.append(EmailRow(address: "")) }
                 }
-                Section { Text("Changes are saved on your Android phone.").font(.v(.footnote)).foregroundStyle(.secondary) }
+                .disabled(!linked)
+                Section {
+                    Text(linked ? "The name, numbers and e-mails are saved on your Android phone, the photo on this iPhone."
+                                : "Without the Android phone only the photo can be changed.").font(.v(.footnote)).foregroundStyle(.secondary)
+                }
+                .listRowBackground(Color.clear)
             }
             .scrollDismissesKeyboard(.interactively)
             .keyboardDoneButton()
+            .editorLook()
             .navigationTitle("Edit contact")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button { dismiss() } label: { Image(systemName: "xmark").accessibilityLabel(Text("Cancel")) }.tint(.primary) }
+                ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1) }   // no title, as in Contacts
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") {
-                        let ps = phones.map { Self.phone(from: $0) }.filter { !$0.n.isEmpty }
-                        let es = emails.map { $0.address.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
-                        model.updateContact(id: contact.id, name: name.trimmingCharacters(in: .whitespaces), phones: ps, emails: es)
-                        dismiss()
-                    }
-                    .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || !model.linkState.isConnected)
+                    Button(action: save) { Image(systemName: "checkmark").accessibilityLabel(Text("Done")) }
+                        .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || !(photo != nil || (linked && edited)))
                 }
             }
             .onAppear {
@@ -403,7 +448,59 @@ struct EditContactView: View {
                     return PhoneRow(number: p.n, type: label != nil ? Self.custom : (types.contains(p.type) ? p.type : "other"), label: label)
                 }
                 emails = contact.emails.map { EmailRow(address: $0) }
+                before = entered
             }
         }
+    }
+
+    /// What the fields hold, and what they held at first: only a change is sent to the Android phone.
+    private struct Entered: Equatable { var name: String; var phones: [Phone]; var emails: [String] }
+    private var entered: Entered {
+        Entered(name: name.trimmingCharacters(in: .whitespaces), phones: phones.map { Self.phone(from: $0) }.filter { !$0.n.isEmpty },
+                emails: emails.map { $0.address.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty })
+    }
+    private var edited: Bool { before != nil && entered != before }
+
+    private func save() {
+        let e = entered
+        if edited, model.linkState.isConnected { model.updateContact(id: contact.id, name: e.name, phones: e.phones, emails: e.emails) }
+        if let photo { model.setPicture(photo, id: contact.id, name: e.name, phones: e.phones) }
+        dismiss()
+    }
+}
+
+/// The red minus before a row of the contact editor.
+private struct RemoveButton: View {
+    let action: () -> Void
+    var body: some View {
+        Button { withAnimation { action() } } label: {
+            Image(systemName: "minus.circle.fill").font(.system(size: 22)).symbolRenderingMode(.palette).foregroundStyle(.white, .red)
+        }
+        .buttonStyle(.borderless).accessibilityLabel(Text("Remove"))
+    }
+}
+
+/// "add phone" with its green plus.
+private struct AddRow: View {
+    let title: LocalizedStringKey
+    let action: () -> Void
+    var body: some View {
+        Button { withAnimation { action() } } label: {
+            HStack(spacing: 17) {
+                Image(systemName: "plus.circle.fill").font(.system(size: 22)).symbolRenderingMode(.palette).foregroundStyle(.white, .green)
+                Text(title).textCase(.lowercase).font(.v(.subheadline)).foregroundStyle(Color.primary)
+                Spacer()
+            }
+            .contentShape(Rectangle())
+        }
+        .accessibilityLabel(Text(title))
+    }
+}
+
+private extension View {
+    /// Dark boxes on a lighter page, as in Contacts' editor (in light mode the usual grey and white).
+    func editorLook() -> some View {
+        scrollContentBackground(.hidden)
+            .background(Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? .systemGray5 : .systemGroupedBackground }).ignoresSafeArea())
     }
 }

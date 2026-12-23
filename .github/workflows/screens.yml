@@ -21,8 +21,8 @@ jobs:
           x=$(ls -d /Applications/Xcode_*.app | grep -v -i beta | sort -V | tail -1)
           echo "DEVELOPER_DIR=$x/Contents/Developer" >> "$GITHUB_ENV"
           DEVELOPER_DIR=$x/Contents/Developer xcrun simctl list runtimes
-      - name: The beacon's test value
-        run: cd ios/TetherCore && swift test --filter WakeBeaconTests 2>&1 | tail -5
+      - name: Tests of what was added here
+        run: cd ios/TetherCore && swift test --filter 'WakeBeaconTests|PersonPictureTests' 2>&1 | tail -25
       - run: brew install xcodegen && cd ios && xcodegen generate --quiet
       - name: Build for the Simulator
         working-directory: ios
@@ -50,11 +50,24 @@ jobs:
             xcrun simctl launch "$dev" "$id" -TetherDemo -TetherDemoQuiet -TetherDemoLinked "$@" -AppleLanguages '(en)' -AppleLocale en_US
             sleep 25; xcrun simctl io "$dev" screenshot "out/$n.png"; }
           shot warmup -TetherDemoRecents
-          shot messages -TetherDemoMessages
+          shot calls-card -TetherDemoRecents -TetherDemoCard
           shot contact -TetherDemoContact
-          shot keypad -TetherDemoKeypad ""
-          shot call -TetherDemoCall
+          shot edit -TetherDemoContact -TetherDemoEdit
+          shot photo-contact -TetherDemoContact -TetherDemoPhoto
+          shot photo-call -TetherDemoCall -TetherDemoPhoto
+          shot photo-messages -TetherDemoMessages -TetherDemoPhoto
+          for p in choose crop review monogram emoji poster; do shot "picture-$p" -TetherDemoContact -TetherDemoEdit -TetherDemoPicture $p; done
+          shot picture-review-poster -TetherDemoContact -TetherDemoEdit -TetherDemoPicture review -TetherDemoPoster
+          shot history -TetherDemoContact -TetherDemoPhoto -TetherDemoHistory
           find ~/Library/Logs/DiagnosticReports -name 'Tether*' -exec cp {} out/ \; 2>/dev/null || true
+      - name: Unit tests of the photos and the copied contacts
+        if: always()
+        working-directory: ios
+        run: |
+          dev=$(xcrun simctl list devices available | grep -E 'iPhone [0-9]+ Pro Max \(' | tail -1 | grep -oE '[0-9A-F-]{36}')
+          xcodebuild -project Tether.xcodeproj -scheme Tether -destination "id=$dev" -derivedDataPath build -skipMacroValidation \
+            CODE_SIGNING_ALLOWED=NO test -only-testing:TetherTests/ContactPhotosTests -only-testing:TetherTests/ContactsMirrorTests 2>&1 \
+            | grep -E "error:|Test Case|Executed|\*\*" | tail -40 | tee ../out/tests.txt
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: screens, path: out }

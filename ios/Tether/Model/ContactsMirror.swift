@@ -28,15 +28,21 @@ final class ContactsMirror {
     /// Last nine digits of a number: "+98 912 345 6789", "09123456789" and "9123456789" are one number.
     nonisolated static func key(_ number: String) -> String { String(number.filter(\.isNumber).suffix(9)) }
 
-    /// Name, numbers and e-mails: a contact is written again only when one of them changed.
-    nonisolated static func fingerprint(_ c: Contact) -> String {
+    /// A picture given to a contact on this iPhone; its copy carries it, so the ringing screen can show it.
+    struct Face: Equatable { var id: String; var file: URL }
+    var faces: [Int64: Face] = [:]
+    nonisolated private static let photoMark = "|photo:"
+
+    /// Name, numbers, e-mails and picture: a contact is written again only when one of them changed.
+    nonisolated static func fingerprint(_ c: Contact, photo: String? = nil) -> String {
         ([c.name] + c.phones.map { "\($0.type):\($0.label ?? ""):\($0.n)" }.sorted() + c.emails.sorted()).joined(separator: "|")
+            + (photo.map { photoMark + $0 } ?? "")
     }
 
     /// The changes that make the iPhone's copies match [contacts]: a contact with no number is not copied, nor one whose
     /// numbers all belong to the owner's own iPhone contacts ([ownNumbers], keys); a copy whose contact is gone, lost its
     /// numbers or now duplicates an own contact is removed.
-    nonisolated static func plan(_ contacts: [Contact], entries: [String: Entry], ownNumbers: Set<String>) -> Plan {
+    nonisolated static func plan(_ contacts: [Contact], entries: [String: Entry], ownNumbers: Set<String>, photos: [Int64: String] = [:]) -> Plan {
         var p = Plan()
         var wanted = Set<String>()
         for c in contacts {
@@ -45,7 +51,7 @@ final class ContactsMirror {
             let id = String(c.id)
             wanted.insert(id)
             if let e = entries[id] {
-                if e.print != fingerprint(c) { p.update.append(c) }
+                if e.print != fingerprint(c, photo: photos[c.id]) { p.update.append(c) }
             } else {
                 p.add.append(c)
             }
@@ -74,7 +80,10 @@ final class ContactsMirror {
     /// After every change to the synced contacts (cheap when nothing changed): copies them when the switch is on.
     func contactsChanged(_ contacts: [Contact]) {
         guard Self.enabled else { return }
-        let h = contacts.hashValue
+        var hasher = Hasher()
+        hasher.combine(contacts)
+        hasher.combine(faces.mapValues(\.id))
+        let h = hasher.finalize()
         guard h != lastHash else { return }
         lastHash = h
         run(contacts)
@@ -109,14 +118,15 @@ final class ContactsMirror {
     private func setStatus(_ s: String?) { status = s; onStatus?() }
 
     private func run(_ contacts: [Contact]) {
+        let faces = self.faces
         queue.async {
             let status = CNContactStore.authorizationStatus(for: .contacts)
             guard status == .authorized || Self.isLimited(status) else { return }
             var state = Self.load()
             do {
                 let own = try self.ownNumbers(excluding: Set(state.entries.values.map(\.cn)))
-                let plan = Self.plan(contacts, entries: state.entries, ownNumbers: own)
-                if !plan.isEmpty { state = try self.apply(plan, state: state) }
+                let plan = Self.plan(contacts, entries: state.entries, ownNumbers: own, photos: faces.mapValues(\.id))
+                if !plan.isEmpty { state = try self.apply(plan, state: state, faces: faces) }
                 Self.save(state)
                 let n = state.entries.count
                 Task { @MainActor in self.setStatus(String(localized: "\(n) contacts from the Android phone in the SimBridge group")) }
@@ -142,7 +152,7 @@ final class ContactsMirror {
         return out
     }
 
-    nonisolated private func apply(_ plan: Plan, state: State) throws -> State {
+    nonisolated private func apply(_ plan: Plan, state: State, faces: [Int64: Face]) throws -> State {
         var state = state
         let group = try ensureGroup(&state)
         let req = CNSaveRequest()
@@ -150,18 +160,21 @@ final class ContactsMirror {
         for c in plan.add {
             let m = CNMutableContact()
             Self.fill(m, from: c)
+            m.imageData = faces[c.id].flatMap { try? Data(contentsOf: $0.file) }
             req.add(m, toContainerWithIdentifier: nil)
             req.addMember(m, to: group)
-            added.append((String(c.id), m, Self.fingerprint(c)))
+            added.append((String(c.id), m, Self.fingerprint(c, photo: faces[c.id]?.id)))
         }
-        let keys: [CNKeyDescriptor] = [CNContactGivenNameKey, CNContactFamilyNameKey, CNContactPhoneNumbersKey, CNContactEmailAddressesKey].map { $0 as CNKeyDescriptor }
+        let keys: [CNKeyDescriptor] = [CNContactGivenNameKey, CNContactFamilyNameKey, CNContactPhoneNumbersKey, CNContactEmailAddressesKey, CNContactImageDataKey].map { $0 as CNKeyDescriptor }
         for c in plan.update {
             guard let e = state.entries[String(c.id)],
                   let found = try? store.unifiedContact(withIdentifier: e.cn, keysToFetch: keys),
                   let m = found.mutableCopy() as? CNMutableContact else { continue }
             Self.fill(m, from: c)
+            if let face = faces[c.id] { m.imageData = try? Data(contentsOf: face.file) }
+            else if e.print.contains(Self.photoMark) { m.imageData = nil }   // the picture this app gave it
             req.update(m)
-            state.entries[String(c.id)] = Entry(cn: e.cn, print: Self.fingerprint(c))
+            state.entries[String(c.id)] = Entry(cn: e.cn, print: Self.fingerprint(c, photo: faces[c.id]?.id))
         }
         for id in plan.remove {
             if let e = state.entries[id], let found = try? store.unifiedContact(withIdentifier: e.cn, keysToFetch: []),

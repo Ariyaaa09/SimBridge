@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.2.0 — 2026-12-23
+
+- iPhone: a contact's card shows the last call with them (which way, when, how long), and Call History opens all of them.
+  A row in Calls opens the card on the same screen, as Phone does, with the number of that call marked.
+- iPhone: pictures for people (Edit › Add Photo): a photo from the library, moved and scaled in the circle, with a tone,
+  as avatar and as full-screen poster; or letters or an emoji on a colour. They show on the card, in the lists, in
+  notifications and on the call screen, and stay on the iPhone. With "Copy contacts to this iPhone" on, the copies carry
+  them too.
+- iPhone: the contact editor is laid out like the one in Contacts, and sends nothing to the Android phone when only the
+  photo changed.
+- Nothing changed on Android since 2.1.3.
+
 ## 2.1.3 — 2026-12-23
 
 - Android: on phones like the Xiaomi 12 Lite the iPhone's voice could go into a route that Android accepts but the call

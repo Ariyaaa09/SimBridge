@@ -170,6 +170,10 @@ final class AppModel {
 
     private(set) var nameIndex: [String: String] = [:]
     private(set) var photoIndex: [String: String] = [:]
+    /// The pictures given to people on this iPhone (Edit › Add Photo), by contact id.
+    private(set) var pictures: [Int64: PersonPicture] = [:]
+    private var pictureIndex: [String: PersonPicture] = [:]
+    @PerceptionIgnored let photos = AppModel.demoMode || AppModel.runningTests ? ContactPhotos.temporary() : ContactPhotos()
 
     private init() {
         data = AppModel.demoMode || AppModel.runningTests ? Snapshot() : store.load()
@@ -254,6 +258,22 @@ final class AppModel {
 
     func name(for number: String) -> String? { nameIndex[PhoneNumber.matchKey(number)] }
     func photo(for number: String) -> String? { photoIndex[PhoneNumber.matchKey(number)] }
+    func photo(of c: Contact) -> String? { pictures[c.id].flatMap { photos.thumb($0.id) } ?? c.photo }
+    func picture(for number: String) -> PersonPicture? { pictureIndex[PhoneNumber.matchKey(number)] }
+
+    /// A picture for a contact, or none; `id` -1 for a contact that is only now being added.
+    func setPicture(_ change: PictureChange, id: Int64, name: String, phones: [Phone]) {
+        var draft: PictureDraft?
+        if case .set(let d) = change { draft = d }
+        photos.set(draft, contact: id, name: name, keys: PictureOwner.keys(Contact(id: id, name: name, phones: phones)))
+        rebuildIndex()
+    }
+
+    /// The calls with these numbers, newest first.
+    func history(_ numbers: [String]) -> [CallEntry] {
+        let keys = Set(numbers.map(PhoneNumber.matchKey)).subtracting([""])
+        return keys.isEmpty ? [] : data.recents.filter { keys.contains(PhoneNumber.matchKey($0.num)) }
+    }
     /// A contact's name, else the number in a left-to-right isolate (so "+98…" keeps its plus sign in Persian layout).
     func displayName(_ number: String) -> String { name(for: number) ?? (number.isEmpty ? String(localized: "Unknown") : "\u{2066}\(formatted(number))\u{2069}") }
     /// Country national numbers belong to: the default SIM's (from the Android phone), else this iPhone's region.
@@ -425,18 +445,24 @@ final class AppModel {
     }
 
     private func rebuildIndex() {
-        if !AppModel.runningTests { contactsMirror.contactsChanged(data.contacts) }
-        var n: [String: String] = [:], p: [String: String] = [:]
+        pictures = photos.sync(data.contacts)
+        if !AppModel.runningTests {
+            contactsMirror.faces = pictures.mapValues { ContactsMirror.Face(id: $0.id, file: photos.avatarFile($0.id)) }
+            contactsMirror.contactsChanged(data.contacts)
+        }
+        var n: [String: String] = [:], p: [String: String] = [:], own: [String: PersonPicture] = [:]
         for c in data.contacts {
             for ph in c.phones {
                 let k = PhoneNumber.matchKey(ph.n)
                 guard !k.isEmpty else { continue }
                 n[k] = c.name
-                if let photo = c.photo { p[k] = photo }
+                if let photo = photo(of: c) { p[k] = photo }
+                if let picture = pictures[c.id] { own[k] = picture }
             }
         }
         nameIndex = n
         photoIndex = p
+        pictureIndex = own
     }
 
     /// Every control message this app sends goes out here (the call controller's too); returns the request id.

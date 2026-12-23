@@ -1,4 +1,5 @@
 import SwiftUI
+import TetherCore
 
 /// The materials of the iPhone's own Phone and Messages: Liquid Glass on iOS 26, a plain fill before it.
 extension View {
@@ -25,20 +26,27 @@ extension View {
     }
 
     /// The spacing of a contact card: 7 pt between the boxes, the picture 20 pt under the bar.
-    @ViewBuilder func cardSpacing() -> some View {
-        if #available(iOS 17, *) { listSectionSpacing(7).contentMargins(.top, 20, for: .scrollContent) } else { self }
+    @ViewBuilder func cardSpacing(_ size: CardSize) -> some View {
+        if #available(iOS 17, *) { listSectionSpacing(size.spacing).contentMargins(.top, size.top, for: .scrollContent) } else { self }
     }
 
     /// The dark card a contact is shown on.
-    func cardLook() -> some View {
+    func cardLook(_ picture: PersonPicture? = nil, size: CardSize = .contacts) -> some View {
         scrollContentBackground(.hidden)
-            .background(Backdrop().ignoresSafeArea())
+            .background(PersonBackdrop(picture: picture).ignoresSafeArea())
             .environment(\.colorScheme, .dark)
             .toolbarColorScheme(.dark, for: .navigationBar)
             .toolbarBackground(.hidden, for: .navigationBar)
             .tint(.white)
-            .cardSpacing()
+            .cardSpacing(size)
     }
+}
+
+/// The measures of a contact's card: in Contacts, and the roomier one Phone opens from Calls.
+struct CardSize {
+    var side: CGFloat, letters: CGFloat, name: CGFloat, actions: CGFloat, foot: CGFloat, action: CGFloat, gap: CGFloat, spacing: CGFloat, top: CGFloat
+    static let contacts = CardSize(side: 225, letters: 106, name: 21, actions: 14.5, foot: 13, action: 62, gap: 7, spacing: 7, top: 20)
+    static let calls = CardSize(side: 250, letters: 118, name: 27, actions: 24, foot: 8, action: 67, gap: 11.5, spacing: 12, top: 22)
 }
 
 extension Color {
@@ -47,6 +55,10 @@ extension Color {
 
     /// The violet glass of the boxes on a contact card.
     static let cardBox = p3(150, 125, 235).opacity(0.165)
+    /// The boxes over the violet backdrop, or over a picture of one's own.
+    static func box(on picture: PersonPicture?) -> Color { picture == nil ? cardBox : .white.opacity(picture?.photo == nil ? 0.13 : 0.1) }
+    /// The small print of a card over the violet backdrop.
+    static let cardNote = p3(238, 228, 255)
     /// The call button of the keypad.
     static let dialGreen = p3(59, 124, 58)
 }
@@ -67,6 +79,55 @@ struct Backdrop: View {
     private static func fade(_ colors: [(Double, Double, Double)]) -> LinearGradient {
         LinearGradient(stops: zip(colors, places).map { c, at in Gradient.Stop(color: .p3(c.0, c.1, c.2), location: at) }, startPoint: .top, endPoint: .bottom)
     }
+}
+
+/// Behind a card or a call: the person's poster, the colour of their letters, or the violet.
+struct PersonBackdrop: View {
+    let picture: PersonPicture?
+    var call = false
+
+    var body: some View {
+        if let id = picture?.id, picture?.photo != nil, let image = AppModel.shared.photos.poster(id) {
+            GeometryReader { g in
+                let w = g.size.width, h = w / PhotoFrame.poster
+                // On a card the face moves up to make room for the boxes, and the photo runs out into the dark under them.
+                let up = call ? 0 : h * 0.149
+                ZStack(alignment: .top) {
+                    Color.black
+                    if call {
+                        Image(uiImage: image).resizable().scaledToFill().frame(width: w, height: g.size.height).clipped()
+                        LinearGradient(stops: [.init(color: .black.opacity(0.4), location: 0), .init(color: .clear, location: 0.3),
+                                               .init(color: .clear, location: 0.45), .init(color: .black.opacity(0.6), location: 0.85)],
+                                       startPoint: .top, endPoint: .bottom)
+                    } else {
+                        Image(uiImage: image).resizable().frame(width: w, height: h).offset(y: -up).blur(radius: 26)
+                            .mask(Self.fade(from: 0.6, to: 0.84))
+                        Image(uiImage: image).resizable().frame(width: w, height: h).offset(y: -up)
+                            .mask(Self.fade(from: 0.54, to: 0.66))
+                        LinearGradient(stops: [.init(color: .black.opacity(0.12), location: 0), .init(color: .clear, location: 0.14),
+                                               .init(color: .clear, location: 0.4), .init(color: .black.opacity(0.45), location: 0.66)],
+                                       startPoint: .top, endPoint: .bottom)
+                    }
+                }
+                .frame(width: w, height: g.size.height, alignment: .top).clipped()
+            }
+        } else if let look = picture?.look {
+            ZStack {
+                LinearGradient(colors: [look.color(look.top), look.color(look.bottom)], startPoint: .top, endPoint: .bottom)
+                LinearGradient(colors: [.black.opacity(0.12), .black.opacity(0.5)], startPoint: .top, endPoint: .bottom)
+            }
+        } else {
+            Backdrop()
+        }
+    }
+
+    private static func fade(from: CGFloat, to: CGFloat) -> LinearGradient {
+        LinearGradient(stops: [.init(color: .black, location: from), .init(color: .clear, location: to)], startPoint: .top, endPoint: .bottom)
+    }
+}
+
+extension PersonPicture.Look {
+    func color(_ c: [Double]) -> Color { .p3(c[0], c[1], c[2]) }
 }
 
 /// A clear lens: light gathers at its top and bottom edge, the sides are shaded.
@@ -99,22 +160,25 @@ struct Lens: View {
 struct CardAvatar: View {
     let name: String
     var photo: String?
-    private let side: CGFloat = 225
+    var look: PersonPicture.Look?
+    var size = CardSize.contacts
 
     var body: some View {
-        if photo != nil {
-            Avatar(name: name, photo: photo, size: side)
+        if look == nil, photo != nil {
+            Avatar(name: name, photo: photo, size: size.side)
         } else {
             Group {
-                if let t = AvatarImage.initials(name) {
-                    Text(verbatim: t).font(.system(size: 106, weight: .regular, design: .rounded))
+                if let emoji = look?.emoji {
+                    Text(verbatim: emoji).font(.system(size: size.letters * 1.15))
+                } else if let t = AvatarImage.initials(name) {
+                    Text(verbatim: t).font(look.map { Font($0.font(size.letters) as CTFont) } ?? .system(size: size.letters, weight: .regular, design: .rounded))
                         .environment(\.legibilityWeight, .regular)   // the same strokes with Bold Text on, as in Contacts
                 } else {
-                    Image(systemName: "person.fill").font(.system(size: 100))
+                    Image(systemName: "person.fill").font(.system(size: size.letters * 0.94))
                 }
             }
-            .foregroundStyle(.white.opacity(0.9))
-            .frame(width: side, height: side)
+            .foregroundStyle(.white.opacity(look?.emoji == nil ? 0.9 : 1))
+            .frame(width: size.side, height: size.side)
             .background(Lens())
         }
     }
@@ -125,15 +189,21 @@ struct CardHeader<Actions: View>: View {
     let name: String
     var avatarName: String?
     var photo: String?
+    var picture: PersonPicture?
+    var size = CardSize.contacts
     @ViewBuilder let actions: Actions
 
     var body: some View {
         VStack(spacing: 0) {
-            CardAvatar(name: avatarName ?? name, photo: photo)
+            if picture?.photo != nil {
+                Color.clear.frame(height: size.side + 90)   // the poster is behind the card
+            } else {
+                CardAvatar(name: avatarName ?? name, photo: photo, look: picture?.look, size: size)
+            }
             Text(name).font(.v(.title2).weight(.bold)).multilineTextAlignment(.center).minimumScaleFactor(0.6).lineLimit(2)
                 .shadow(color: .black.opacity(0.35), radius: 3, y: 1)
-                .padding(.top, 21)
-            HStack(spacing: 7) { actions }.padding(.top, 14.5).padding(.bottom, 13)
+                .padding(.top, size.name)
+            HStack(spacing: size.gap) { actions }.padding(.top, size.actions).padding(.bottom, size.foot)
         }
         .frame(maxWidth: .infinity)
         .listRowInsets(EdgeInsets())

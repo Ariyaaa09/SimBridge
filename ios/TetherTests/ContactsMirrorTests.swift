@@ -42,6 +42,15 @@ final class ContactsMirrorTests: XCTestCase {
         XCTAssertTrue(ContactsMirror.plan([ada, bob], entries: entries.filter { $0.key != "3" }, ownNumbers: []).isEmpty)
     }
 
+    func testAPictureGivenOrTakenIsWritten() {
+        let ada = c(1, "Ada", "+10000000001")
+        let without = ["1": ContactsMirror.Entry(cn: "cn-1", print: ContactsMirror.fingerprint(ada))]
+        XCTAssertEqual(ContactsMirror.plan([ada], entries: without, ownNumbers: [], photos: [1: "a"]).update.map(\.id), [1])
+        let with = ["1": ContactsMirror.Entry(cn: "cn-1", print: ContactsMirror.fingerprint(ada, photo: "a"))]
+        XCTAssertTrue(ContactsMirror.plan([ada], entries: with, ownNumbers: [], photos: [1: "a"]).isEmpty)
+        XCTAssertEqual(ContactsMirror.plan([ada], entries: with, ownNumbers: []).update.map(\.id), [1])
+    }
+
     func testACopyThatNowDuplicatesAnOwnContactIsRemoved() {
         let ada = c(1, "Ada", "+10000000001")
         let entries = ["1": ContactsMirror.Entry(cn: "cn-1", print: ContactsMirror.fingerprint(ada))]

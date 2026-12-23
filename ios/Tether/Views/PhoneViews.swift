@@ -10,9 +10,10 @@ struct RecentsView: View {
     @State private var blocking: String?
     @State private var clearing = false
     @State private var searching = false
-    @State private var info: InfoTarget?
+    /// The caller whose card is open (kept while the card slides away).
+    @State private var card = ""
+    @State private var showsCard = false
 
-    private struct InfoTarget: Identifiable { let id: Int64; let number: String }
     @State private var selected = Set<Int64>()
     @State private var editMode: EditMode = .inactive
 
@@ -45,7 +46,9 @@ struct RecentsView: View {
             .onAppear { model.markRecentsSeen() }
             #if DEBUG
             .onAppear {   // screenshots
-                if ProcessInfo.processInfo.arguments.contains("-TetherDemoCard"), let e = model.data.recents.first { info = InfoTarget(id: e.id, number: e.num) }
+                if ProcessInfo.processInfo.arguments.contains("-TetherDemoCard"), let e = model.data.recents.first {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 3) { card = e.num; showsCard = true }
+                }
             }
             #endif
             // Seen only while the user can see it: a call missed in the background keeps its badge.
@@ -60,9 +63,7 @@ struct RecentsView: View {
             }
             .navigationTitle("Calls")
             .navigationBarTitleDisplayMode(.inline)
-            .sheet(item: $info) { t in
-                CallerInfoSheet(number: t.number).environment(\.appModel, AppModel.shared).environment(\.router, Router.shared)
-            }
+            .navigationDestination(isPresented: $showsCard) { CallerCard(number: card, fromCalls: true) }
             .confirmationDialog(blocking.map { model.displayName($0) } ?? "",
                                 isPresented: Binding(get: { blocking != nil }, set: { if !$0 { blocking = nil } }), titleVisibility: .visible) {
                 if let n = blocking { Button("Block Contact", role: .destructive) { model.setBlocked(n, true) } }
@@ -143,7 +144,7 @@ struct RecentsView: View {
                 .alignmentGuide(.listRowSeparatorLeading) { _ in 51 }
                 .contentShape(Rectangle())
                 // In Select mode a tap selects the line (the List's own selection) instead of opening the caller.
-                .gesture(TapGesture().onEnded { info = InfoTarget(id: e.id, number: e.num) }, including: editMode.isEditing ? .subviews : .all)
+                .gesture(TapGesture().onEnded { card = e.num; showsCard = true }, including: editMode.isEditing ? .subviews : .all)
                 .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                     // Like Phone: a swipe deletes the entry at once (from the Android phone and every device).
                     Button(role: .destructive) { model.deleteRecents(g.ids) } label: { Label("Delete", systemImage: "trash") }
@@ -202,15 +203,7 @@ struct RecentsView: View {
         return Fa.calendar.isDateInToday(d) ? d.formatted(Fa.style(date: .omitted, time: .shortened)) : dayTitle(d)
     }
 
-    private func dayTitle(_ d: Date) -> String {
-        let cal = Fa.calendar
-        if cal.isDateInToday(d) { return String(localized: "Today") }
-        if cal.isDateInYesterday(d) { return String(localized: "Yesterday") }
-        if let days = cal.dateComponents([.day], from: cal.startOfDay(for: d), to: cal.startOfDay(for: Date())).day, days < 7 {
-            return d.formatted(Fa.dateTime.weekday(.wide))
-        }
-        return d.formatted(Fa.dateTime.year(.twoDigits).month(.twoDigits).day(.twoDigits))
-    }
+    private func dayTitle(_ d: Date) -> String { CallText.day(d) }
 
     private var entries: [CallEntry] {
         var list = model.data.recents
@@ -439,9 +432,24 @@ enum KeyTone {
 
 /// The (i) of a call: the contact's card, or for an unknown number what can be done with it, and its calls.
 struct CallerInfoSheet: View {
-    @Environment(\.appModel) private var model
     @Environment(\.dismiss) private var dismiss
     let number: String
+
+    var body: some View {
+        NavigationStack {
+            CallerCard(number: number, leave: { dismiss() })
+                .toolbar { ToolbarItem(placement: .cancellationAction) { Button { dismiss() } label: { Text("Done").fontWeight(.medium).foregroundStyle(.white) } } }
+        }
+    }
+}
+
+/// The card behind a number: the contact's, or one for a number nobody saved.
+struct CallerCard: View {
+    @Environment(\.appModel) private var model
+    let number: String
+    var fromCalls = false
+    /// Closes the sheet the card is shown in, before a call or a conversation opens.
+    var leave: () -> Void = {}
     @State private var adding = false
     @State private var confirmBlock = false
 
@@ -449,41 +457,28 @@ struct CallerInfoSheet: View {
 
     @ViewBuilder private var bodyContent: some View {
         let key = PhoneNumber.matchKey(number)
-        NavigationStack {
-            Group {
-                if let c = model.data.contacts.first(where: { $0.phones.contains { PhoneNumber.matchKey($0.n) == key } }) {
-                    ContactDetailView(contact: c, leave: { dismiss() })
-                } else {
-                    unknown(key)
-                }
+        Group {
+            if let c = model.data.contacts.first(where: { $0.phones.contains { PhoneNumber.matchKey($0.n) == key } }) {
+                ContactDetailView(contact: c, fromCalls: fromCalls, leave: leave)
+            } else {
+                unknown
             }
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button { dismiss() } label: { Text("Done").fontWeight(.medium).foregroundStyle(.white) } } }
         }
         .sheet(isPresented: $adding) {
             AddContactView(phone: number).environment(\.appModel, AppModel.shared).environment(\.router, Router.shared)
         }
     }
 
-    private func unknown(_ key: String) -> some View {
-        List {
+    private var unknown: some View {
+        let size: CardSize = fromCalls ? .calls : .contacts
+        return List {
             Section {
-                CardHeader(name: model.displayName(number), avatarName: "") {
-                    CardAction(title: "Message", icon: "message.fill") { dismiss(); Router.shared.write(to: number) }
-                    CardAction(title: "Call", icon: "phone.fill") { dismiss(); model.call(number) }
+                CardHeader(name: model.displayName(number), avatarName: "", size: size) {
+                    CardAction(title: "Message", icon: "message.fill", side: size.action) { leave(); Router.shared.write(to: number) }
+                    CardAction(title: "Call", icon: "phone.fill", side: size.action) { leave(); model.call(number) }
                 }
             }
-            Section {
-                ForEach(model.data.recents.filter { PhoneNumber.matchKey($0.num) == key }.prefix(20), id: \.id) { e in
-                    HStack {
-                        Text(Date(millis: e.date).formatted(Fa.style(date: .abbreviated, time: .shortened)))
-                            .foregroundStyle(e.type == 3 || e.type == 5 ? .red : .primary)
-                        Spacer()
-                        if e.dur > 0 { Text(Fa.duration(Int(e.dur))).foregroundStyle(.secondary) }
-                    }
-                    .font(.v(.subheadline))
-                }
-            }
-            .listRowBackground(Color.cardBox)
+            CallHistoryBox(title: model.displayName(number), calls: model.history([number]), picture: nil)
             Section {
                 Button("New contact") { adding = true }.disabled(!model.linkState.isConnected)
                 Button("Copy") { UIPasteboard.general.string = number }
@@ -499,7 +494,7 @@ struct CallerInfoSheet: View {
             .listRowBackground(Color.cardBox)
             .disabled(!model.linkState.isConnected)
         }
-        .cardLook()
+        .cardLook(size: size)
         .navigationBarTitleDisplayMode(.inline)
         .confirmationDialog(model.displayName(number), isPresented: $confirmBlock, titleVisibility: .visible) {
             Button("Block Contact", role: .destructive) { model.setBlocked(number, true) }
@@ -513,12 +508,13 @@ struct CallerInfoSheet: View {
 struct CardAction: View {
     let title: LocalizedStringKey
     let icon: String
+    var side = CardSize.contacts.action
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: icon).font(.system(size: 22.5)).foregroundStyle(.white)
-                .frame(width: 62, height: 62)
+            Image(systemName: icon).font(.system(size: side * 0.363)).foregroundStyle(.white)
+                .frame(width: side, height: side)
                 .glass(in: Circle(), fallback: .white.opacity(0.12))
         }
         .accessibilityLabel(Text(title))

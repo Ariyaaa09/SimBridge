@@ -57,6 +57,9 @@ extension AppModel {
         let unknown = ["+10000000001", "+10000000002", "*140#"]
         let recents = people.enumerated().map { CallEntry(id: Int64($0.offset), num: $0.element.1, date: now - Int64($0.offset) * 3_600_000, dur: 95, type: [1, 2, 3, 1][$0.offset], sub: $0.offset % 2 == 0 ? 3 : 2) }
             + unknown.enumerated().map { CallEntry(id: Int64(10 + $0.offset), num: $0.element, date: now - Int64(5 + $0.offset) * 3_600_000, dur: 30, type: 2, sub: 3) }
+            + [(26, 412, 1), (50, 0, 2), (75, 0, 3), (24 * 9, 5400, 2), (24 * 40, 36, 1), (24 * 41, 0, 5)].enumerated().map {   // older ones with Sara
+                CallEntry(id: Int64(20 + $0.offset), num: "+15550101", date: now - Int64($0.element.0) * 3_600_000, dur: $0.element.1, type: $0.element.2, sub: 3)
+            }
         sms.append(Sms(id: id, thread: 6, addr: "+10000000003", body: "Demo message from an unknown number", date: now - 30 * 60_000, box: 1, read: true, sub: 3))
         id += 1
         // -TetherDemoLongThread: a long conversation with bubbles of very different heights (thread 7), opened at once.
@@ -84,6 +87,12 @@ extension AppModel {
                                       wifi: true, adbWifi: true,
                                       tools: .init(ussd: true, find: true, ringer: true), ringer: "vibrate", dnd: false),
                    lists: BlockLists(blocked: ["7000", "+15550199"], muted: [3], system: true))
+        // -TetherDemoPhoto: a made-up portrait for Sara, an emoji for Daniel (Edit › Add Photo).
+        if args.contains("-TetherDemoPhoto") {
+            setPicture(.set(PhotoShot.demo.draft), id: 0, name: "Sara Ahmadi", phones: [Phone(n: "+15550101")])
+            var look = PersonPicture.Look.suggestions[4]; look.emoji = "🎧"
+            setPicture(.set(PictureDraft(picture: PersonPicture(look: look), avatar: look.image(name: ""))), id: 1, name: "Daniel Brooks", phones: [Phone(n: "+15550102")])
+        }
         // -TetherDemoMessages opens the Messages tab, -TetherDemoThread the first conversation,
         // -TetherDemoNotify posts a sample SMS notification.
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) {   // after the root view has picked its first tab

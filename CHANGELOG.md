@@ -10,7 +10,7 @@
   them too.
 - iPhone: the contact editor is laid out like the one in Contacts, and sends nothing to the Android phone when only the
   photo changed.
-- Nothing changed on Android since 2.1.3.
+- Android: the fix described under 2.1.3 (which was not released by itself).
 
 ## 2.1.3 — 2026-12-23
 

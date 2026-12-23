@@ -97,7 +97,7 @@ struct PictureEditor: View {
             }
         }
         .photosPicker(isPresented: $picking, selection: $item, matching: .images)
-        .onChangeCompat(of: item) { chosen in if let chosen { open(chosen) } }
+        .onChangeCompat(of: item) { chosen in if let chosen { load(chosen) } }
         .alert("This photo could not be opened", isPresented: $failed) { Button("OK") {} }
         .onAppear(perform: start)
     }
@@ -117,7 +117,7 @@ struct PictureEditor: View {
         #endif
     }
 
-    private func open(_ chosen: PhotosPickerItem) {
+    private func load(_ chosen: PhotosPickerItem) {
         item = nil; loading = true
         Task {
             let data = try? await chosen.loadTransferable(type: Data.self)

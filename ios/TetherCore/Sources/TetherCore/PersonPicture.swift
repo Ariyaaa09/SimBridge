@@ -1,3 +1,6 @@
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 import Foundation
 
 /// The picture the owner gave somebody on this iPhone (Edit › Add Photo): a photo, framed once for the round avatar and

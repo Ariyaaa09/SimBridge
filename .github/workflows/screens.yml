@@ -22,7 +22,9 @@ jobs:
           echo "DEVELOPER_DIR=$x/Contents/Developer" >> "$GITHUB_ENV"
           DEVELOPER_DIR=$x/Contents/Developer xcrun simctl list runtimes
       - name: Tests of what was added here
-        run: cd ios/TetherCore && swift test --filter 'WakeBeaconTests|PersonPictureTests' 2>&1 | tail -25
+        run: |
+          set -o pipefail
+          cd ios/TetherCore && swift test --filter 'WakeBeaconTests|PersonPictureTests' 2>&1 | tail -25
       - run: brew install xcodegen && cd ios && xcodegen generate --quiet
       - name: Build for the Simulator
         working-directory: ios
@@ -30,7 +32,7 @@ jobs:
           set -o pipefail
           xcodebuild -project Tether.xcodeproj -scheme Tether -configuration Debug -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath build -skipMacroValidation CODE_SIGNING_ALLOWED=NO build -quiet 2>&1 | grep -E 'error|\*\*' | sort -u || true
-          test -d build/Build/Products/Debug-iphonesimulator/Tether.app
+          test -f build/Build/Products/Debug-iphonesimulator/Tether.app/Tether
       - name: Pictures
         run: |
           dev=$(xcrun simctl list devices available | grep -E 'iPhone [0-9]+ Pro Max \(' | tail -1 | grep -oE '[0-9A-F-]{36}')

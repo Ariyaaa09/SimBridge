@@ -13,7 +13,7 @@ concurrency:
 jobs:
   screens:
     runs-on: macos-15-intel
-    timeout-minutes: 45
+    timeout-minutes: 85
     steps:
       - uses: actions/checkout@v7
       - name: Newest Xcode
@@ -50,10 +50,9 @@ jobs:
             xcrun simctl launch "$dev" "$id" -TetherDemo -TetherDemoQuiet -TetherDemoLinked "$@" -AppleLanguages '(en)' -AppleLocale en_US
             sleep 25; xcrun simctl io "$dev" screenshot "out/$n.png"; }
           shot warmup -TetherDemoRecents
-          shot keypad -TetherDemoKeypad ""
-          shot keypad-number -TetherDemoKeypad "0123456789*#"
-          shot contact -TetherDemoContact
           shot messages -TetherDemoMessages
+          shot contact -TetherDemoContact
+          shot keypad -TetherDemoKeypad ""
           shot call -TetherDemoCall
           find ~/Library/Logs/DiagnosticReports -name 'Tether*' -exec cp {} out/ \; 2>/dev/null || true
       - uses: actions/upload-artifact@v7

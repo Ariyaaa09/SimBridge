@@ -78,7 +78,7 @@ struct ContactsView: View {
             #if DEBUG
             .onAppear {   // screenshots
                 if ProcessInfo.processInfo.arguments.contains("-TetherDemoImport") { importing = true }
-                if ProcessInfo.processInfo.arguments.contains("-TetherDemoContact") { demoCard = true }
+                if ProcessInfo.processInfo.arguments.contains("-TetherDemoContact") { DispatchQueue.main.asyncAfter(deadline: .now() + 3) { demoCard = true } }
             }
             .navigationDestination(isPresented: $demoCard) { if let c = model.data.contacts.dropFirst().first { ContactDetailView(contact: c) } }
             #endif
@@ -208,7 +208,7 @@ struct ContactDetailView: View {
                                 if let label = p.label, !label.trimmingCharacters(in: .whitespaces).isEmpty { Text(verbatim: label) }
                                 else { Text(LocalizedStringKey(p.type.capitalized)).textCase(.lowercase) }
                             }
-                            .font(.v(.callout))
+                            .font(.v(.subheadline))
                             Text(model.formatted(p.n)).environment(\.layoutDirection, .leftToRight)
                         }
                         Spacer()
@@ -218,7 +218,7 @@ struct ContactDetailView: View {
                 }
                 ForEach(contact.emails, id: \.self) { e in
                     VStack(alignment: .leading) {
-                        Text("Email").textCase(.lowercase).font(.v(.callout))
+                        Text("Email").textCase(.lowercase).font(.v(.subheadline))
                         Text(e)
                     }
                 }

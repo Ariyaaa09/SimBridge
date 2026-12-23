@@ -34,11 +34,12 @@ jobs:
       - name: Pictures
         run: |
           dev=$(xcrun simctl list devices available | grep -E 'iPhone [0-9]+ Pro Max \(' | tail -1 | grep -oE '[0-9A-F-]{36}')
-          # The owner's phone: a Pro Max, dark, with Bold Text on.
+          # The owner's phone: a Pro Max, dark, with Bold Text on and the text size one step up.
           xcrun simctl boot "$dev"; xcrun simctl bootstatus "$dev" -b
           xcrun simctl ui "$dev" appearance dark
           xcrun simctl spawn "$dev" defaults write com.apple.Accessibility EnhancedTextLegibilityEnabled -bool true
           xcrun simctl shutdown "$dev"; xcrun simctl boot "$dev"; xcrun simctl bootstatus "$dev" -b
+          xcrun simctl ui "$dev" content_size extra-large
           app=ios/build/Build/Products/Debug-iphonesimulator/Tether.app
           id=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' $app/Info.plist)
           xcrun simctl install "$dev" $app
@@ -53,8 +54,6 @@ jobs:
           shot keypad-number -TetherDemoKeypad "0123456789*#"
           shot contact -TetherDemoContact
           shot messages -TetherDemoMessages
-          shot contacts -TetherDemoContacts
-          shot card -TetherDemoRecents -TetherDemoCard
           shot call -TetherDemoCall
           find ~/Library/Logs/DiagnosticReports -name 'Tether*' -exec cp {} out/ \; 2>/dev/null || true
       - uses: actions/upload-artifact@v7

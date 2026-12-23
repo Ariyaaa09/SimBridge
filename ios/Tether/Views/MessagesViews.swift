@@ -299,7 +299,7 @@ struct ConversationRow: View {
                     Spacer(minLength: 0)
                     // Two SIMs: which one, small beside the time, so the rows keep the height they have in Messages.
                     if let sim = model.simName(conversation.last.sub) {
-                        Text(sim).font(.system(size: 10.5, weight: .medium)).foregroundStyle(.tertiary).lineLimit(1)
+                        Text(sim).font(.system(size: 10.5, weight: .medium)).foregroundStyle(Color.secondary.opacity(0.8)).lineLimit(1)
                             .fixedSize()
                     }
                     Text(shortTime(conversation.last.date)).font(.v(.subheadline)).foregroundStyle(.secondary).fixedSize()
@@ -314,7 +314,7 @@ struct ConversationRow: View {
                     .environment(\.layoutDirection, TextSide.rightToLeft(preview) ? .rightToLeft : .leftToRight)
                 Spacer(minLength: 0)
             }
-            .padding(.top, 13)
+            .padding(.top, 12)
         }
         .frame(minHeight: 93.4)
         .alignmentGuide(.listRowSeparatorLeading) { _ in 75.3 }

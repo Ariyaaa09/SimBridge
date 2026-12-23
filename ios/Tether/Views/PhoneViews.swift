@@ -339,7 +339,7 @@ struct KeypadView: View {
                     if UssdCode.isValid(number) { model.startUssd(number, sub: sub) } else { model.dial(number, sub: sub) }
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { number = ""; longPressedZero = false }
                 } label: {
-                    Image(systemName: "phone.fill").font(.system(size: 36 * unit)).foregroundStyle(.white).accessibilityLabel(Text("Call"))
+                    Image(systemName: "phone.fill").font(.system(size: 33.5 * unit)).foregroundStyle(.white).accessibilityLabel(Text("Call"))
                         .frame(width: side, height: side).glass(in: Circle(), tint: .dialGreen)
                 }
                 .disabled(!model.linkState.isConnected)
@@ -356,7 +356,7 @@ struct KeypadView: View {
                 .opacity(number.isEmpty ? 0 : 1)
             }
             .environment(\.layoutDirection, .leftToRight)
-            .padding(.top, 25 * unit)
+            .padding(.top, 26.4 * unit)
             .padding(.bottom, max(8, area.maxY - screen.height * 0.834))
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -370,7 +370,31 @@ struct KeypadView: View {
     }
 }
 
-/// The digit and its letters; star and hash are symbols, centred.
+/// The keypad's star and hash: square-ended and upright, unlike the ones in the system font. Drawn on a grid of 144.
+struct KeypadMark: Shape {
+    let star: Bool
+
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        func polygon(_ points: [(CGFloat, CGFloat)], turn: CGFloat = 0) {
+            let t = CGAffineTransform(translationX: rect.midX, y: rect.midY).scaledBy(x: rect.width / 144, y: rect.width / 144).rotated(by: turn * .pi / 180)
+            p.addLines(points.map { CGPoint(x: $0.0, y: $0.1).applying(t) })
+            p.closeSubpath()
+        }
+        if star {
+            polygon([(-18, -66), (18, -66), (12, 0), (18, 66), (-18, 66), (-12, 0)])
+            for turn: CGFloat in [-60.5, 60.5] { polygon([(-16, -69), (16, -69), (12, 0), (16, 69), (-16, 69), (-12, 0)], turn: turn) }
+        } else {
+            polygon([(-42, -71), (-11, -71), (-16, 72), (-47, 72)])
+            polygon([(14, -71), (45, -71), (41, 72), (9, 72)])
+            polygon([(-69, -41), (70, -41), (70, -12), (-69, -12)])
+            polygon([(-71, 9), (68, 9), (68, 39), (-71, 39)])
+        }
+        return p
+    }
+}
+
+/// The digit and its letters; star and hash stand in the middle.
 struct DialKeyLabel: View {
     let key: String
     let letters: String
@@ -378,13 +402,12 @@ struct DialKeyLabel: View {
 
     var body: some View {
         if key == "*" || key == "#" {
-            Image(systemName: key == "*" ? "asterisk" : "number").resizable().scaledToFit().fontWeight(.bold)
-                .frame(height: (key == "*" ? 22 : 24) * unit).accessibilityLabel(Text(verbatim: key))
+            KeypadMark(star: key == "*").frame(width: 24 * unit, height: 24 * unit).accessibilityLabel(Text(verbatim: key))
         } else {
             ZStack {
-                Text(verbatim: key).font(.system(size: 41 * unit, weight: .bold)).offset(y: -8.5 * unit)
+                Text(verbatim: key).font(.system(size: 41 * unit, weight: .semibold)).offset(y: -8.5 * unit)
                 Text(verbatim: letters).font(.system(size: (letters == "+" ? 17 : 12) * unit, weight: .bold)).kerning(letters == "+" ? 0 : 0.5)
-                    .offset(y: 16.4 * unit)
+                    .offset(y: (letters == "+" ? 13.4 : 15.4) * unit)
             }
         }
     }

@@ -5,14 +5,16 @@ on:
     branches: [main]
     paths: ["ios/**", ".github/workflows/screens.yml"]
   workflow_dispatch:
+    inputs:
+      mac: { description: "Mac", default: "macos-15-intel" }
 permissions:
   contents: write   # the pictures go to the "screens" branch
 concurrency:
-  group: screens
+  group: screens-${{ github.event.inputs.mac }}
   cancel-in-progress: true
 jobs:
   screens:
-    runs-on: macos-15-intel
+    runs-on: ${{ github.event.inputs.mac || 'macos-15-intel' }}
     timeout-minutes: 85
     steps:
       - uses: actions/checkout@v7

@@ -116,22 +116,22 @@ struct InCallView: View {
 
     private func controls(_ call: CallScreen) -> some View {
         let enabled = call.state != "ended"
-        return Grid(horizontalSpacing: 26, verticalSpacing: 26) {
+        return Grid(horizontalSpacing: CallFace.gap, verticalSpacing: 27) {
             GridRow {
                 if call.routes.contains(where: { !$0.kind.isBuiltIn }) {
                     AudioRouteMenu(call: call) { model.calls.selectRoute($0) }
                 } else {
-                    RoundControl(icon: call.speaker ? "speaker.wave.3.fill" : "speaker.wave.2.fill", label: "Speaker", on: call.speaker) {
+                    RoundControl(icon: "speaker.wave.3.fill", label: "Speaker", on: call.speaker) {
                         model.calls.setSpeaker(!call.speaker)
                     }
                     .accessibilityIdentifier("incall.speaker")
                 }
-                RoundControl(icon: call.held ? "pause.fill" : "pause", label: "Hold", on: call.held) {
+                RoundControl(icon: "pause.fill", label: "Hold", on: call.held) {
                     model.calls.setHeld(call.uuid, !call.held)
                 }
                 .disabled(call.state != "active" && call.state != "holding")
                 .accessibilityIdentifier("incall.hold")
-                RoundControl(icon: call.muted ? "mic.slash.fill" : "mic.slash", label: "Mute", on: call.muted) {
+                RoundControl(icon: "mic.slash.fill", label: "Mute", on: call.muted) {
                     model.calls.setMuted(call.uuid, !call.muted)
                 }
                 .accessibilityIdentifier("incall.mute")
@@ -152,18 +152,19 @@ struct InCallView: View {
                 .accessibilityIdentifier("incall.more")
                 VStack(spacing: 8) {
                     endButton(call)
-                    Text("End").font(.system(size: 13, weight: .medium))
+                    Text("End").font(.system(size: CallFace.label))
                 }
                 RoundControl(icon: "circle.grid.3x3.fill", label: "Keypad", on: false) { keypad = true }
                     .disabled(!enabled)
                     .accessibilityIdentifier("incall.keypad")
             }
         }
+        .padding(.bottom, 24)
     }
 
     /// During a busy / failure tone End stays: it stops the tone at once.
     private func endButton(_ call: CallScreen) -> some View {
-        CallButton(color: .red, icon: "phone.down.fill") { model.calls.end(call.uuid) }
+        CallButton(color: .endRed, icon: "phone.down.fill") { model.calls.end(call.uuid) }
             .accessibilityIdentifier("incall.end")
             .disabled(call.state == "ended" && call.endTone == nil)
             .opacity(call.state == "ended" && call.endTone == nil ? 0.5 : 1)
@@ -172,7 +173,7 @@ struct InCallView: View {
     private func incomingControls(_ call: CallScreen) -> some View {
         HStack {
             VStack(spacing: 10) {
-                CallButton(color: .red, icon: "phone.down.fill") { model.calls.end(call.uuid) }
+                CallButton(color: .endRed, icon: "phone.down.fill") { model.calls.end(call.uuid) }
                     .accessibilityIdentifier("incall.decline")
                 Text("Decline").font(.v(.footnote))
             }
@@ -259,14 +260,7 @@ struct AudioRouteMenu: View {
                 }
             }
         } label: {
-            VStack(spacing: 8) {
-                Image(systemName: Self.icon(call.route == .receiver ? .speaker : call.route))
-                    .font(.system(size: 28, weight: .regular))
-                    .frame(width: 78, height: 78)
-                    .foregroundStyle(onAccessory || call.speaker ? Color.black : Color.white)
-                    .background(onAccessory || call.speaker ? Color.white : Color.white.opacity(0.16), in: Circle())
-                Text("Audio").font(.system(size: 13, weight: .medium)).foregroundStyle(.white)
-            }
+            ControlFace(icon: Self.icon(call.route == .receiver ? .speaker : call.route), label: "Audio", on: onAccessory || call.speaker)
         }
         .buttonStyle(.plain)
         .opacity(enabled ? 1 : 0.45)
@@ -291,7 +285,15 @@ struct RoundControl: View {
     }
 }
 
-/// A round control's look: glass, or white while it is on, with its name below.
+/// The measures of the call's round buttons, as shares of the iPhone's width: Apple's call screen.
+@MainActor enum CallFace {
+    static let width = min(UIScreen.main.bounds.width, UIScreen.main.bounds.height, 440)
+    static let side = (width * 0.1985).rounded()
+    static let gap = (width * 0.1005).rounded()
+    static let label: CGFloat = 15
+}
+
+/// A round control's look: clear glass, or white while it is on, with its name below.
 struct ControlFace: View {
     let icon: String
     let label: LocalizedStringKey
@@ -300,11 +302,11 @@ struct ControlFace: View {
     var body: some View {
         VStack(spacing: 8) {
             Image(systemName: icon)
-                .font(.system(size: 28, weight: .regular))
-                .frame(width: 78, height: 78)
+                .font(.system(size: CallFace.side * 0.31, weight: .regular))
+                .frame(width: CallFace.side, height: CallFace.side)
                 .foregroundStyle(on ? Color.black : Color.white)
-                .glass(in: Circle(), tint: on ? .white : nil, fallback: .white.opacity(0.16))
-            Text(label).font(.system(size: 13, weight: .medium)).foregroundStyle(.white)
+                .clearGlass(on: on)
+            Text(label).font(.system(size: CallFace.label)).foregroundStyle(.white).fixedSize()
         }
     }
 }
@@ -317,9 +319,9 @@ struct CallButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: icon)
-                .font(.system(size: 32, weight: .medium))
+                .font(.system(size: CallFace.side * 0.31, weight: .medium))
                 .foregroundStyle(.white)
-                .frame(width: 78, height: 78)
+                .frame(width: CallFace.side, height: CallFace.side)
                 .background(color, in: Circle())
         }
         .buttonStyle(.plain)
@@ -341,7 +343,7 @@ struct KeypadPad: View {
     var body: some View {
         VStack(spacing: 16) {
             ForEach(keys.indices, id: \.self) { r in
-                HStack(spacing: 26) {
+                HStack(spacing: CallFace.gap * 0.6) {
                     ForEach(keys[r], id: \.0) { k in
                         Button {
                             typed.append(k.0)
@@ -351,8 +353,8 @@ struct KeypadPad: View {
                                 Text(k.0).font(.system(size: 34, weight: .regular))
                                 if !k.1.isEmpty { Text(k.1).font(.system(size: 10, weight: .semibold)).opacity(0.7) }
                             }
-                            .frame(width: 78, height: 78)
-                            .background(Color.white.opacity(0.16), in: Circle())
+                            .frame(width: CallFace.side, height: CallFace.side)
+                            .clearGlass()
                         }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("dtmf.\(k.0)")

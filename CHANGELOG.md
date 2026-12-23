@@ -8,6 +8,7 @@
   as avatar and as full-screen poster; or letters or an emoji on a colour. They show on the card, in the lists, in
   notifications and on the call screen, and stay on the iPhone. With "Copy contacts to this iPhone" on, the copies carry
   them too.
+- iPhone: the buttons of the call screen have the size, the clear glass and the icons of Apple's.
 - iPhone: the contact editor is laid out like the one in Contacts, and sends nothing to the Android phone when only the
   photo changed.
 - Android: the fix described under 2.1.3 (which was not released by itself).

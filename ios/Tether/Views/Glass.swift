@@ -15,6 +15,22 @@ extension View {
         #endif
     }
 
+    /// A round button on a picture or a colour: clear glass, lighter than what is behind it, with light along its rim;
+    /// solid white while it is on.
+    @ViewBuilder func clearGlass(on: Bool = false, light: Double = 1) -> some View {
+        let face = background(on ? Color.white : .white.opacity(0.13 * light), in: Circle())
+            .overlay {
+                Circle().strokeBorder(LinearGradient(colors: [0.42, 0.16, 0.3].map { Color.white.opacity($0 * light) },
+                                                     startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)
+            }
+            .contentShape(Circle())
+        #if compiler(>=6.2)
+        if #available(iOS 26, *), !on { face.glassEffect(.clear.interactive(), in: Circle()) } else { face }
+        #else
+        face
+        #endif
+    }
+
     /// List rows without the system's chevron (Messages draws its own next to the time).
     @ViewBuilder func ownChevron() -> some View {
         if #available(iOS 17, *) { navigationLinkIndicatorVisibility(.hidden) } else { self }
@@ -61,6 +77,8 @@ extension Color {
     static let cardNote = p3(238, 228, 255)
     /// The call button of the keypad.
     static let dialGreen = p3(59, 124, 58)
+    /// The End button of a call.
+    static let endRed = p3(208, 33, 35)
 }
 
 /// Slate to violet to near black, behind contact cards and calls: warmer on the left, bluer on the right.

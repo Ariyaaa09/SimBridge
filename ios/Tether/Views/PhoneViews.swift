@@ -515,7 +515,7 @@ struct CardAction: View {
         Button(action: action) {
             Image(systemName: icon).font(.system(size: side * 0.363)).foregroundStyle(.white)
                 .frame(width: side, height: side)
-                .glass(in: Circle(), fallback: .white.opacity(0.12))
+                .clearGlass(light: 0.5)
         }
         .accessibilityLabel(Text(title))
         .buttonStyle(.borderless)

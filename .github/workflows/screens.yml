@@ -51,14 +51,12 @@ jobs:
             xcrun simctl launch "$dev" "$id" -TetherDemo -TetherDemoQuiet -TetherDemoLinked "$@" -AppleLanguages '(en)' -AppleLocale en_US
             sleep ${wait:-25}; xcrun simctl io "$dev" screenshot "out/$n.png"; }
           shot warmup -TetherDemoRecents
+          wait=40   # a slow Simulator needs its time
+          shot call -TetherDemoCall
+          shot call-photo -TetherDemoCall -TetherDemoPhoto
+          shot call-keypad -TetherDemoCall -TetherDemoKeypad ""
           shot calls-card -TetherDemoRecents -TetherDemoCard
-          wait=45   # deeper pages: a slow Simulator needs its time
           shot photo-contact -TetherDemoContact -TetherDemoPhoto
-          shot history -TetherDemoContact -TetherDemoPhoto -TetherDemoHistory
-          shot edit -TetherDemoContact -TetherDemoEdit -TetherDemoPhoto
-          for p in choose crop monogram emoji poster; do shot "picture-$p" -TetherDemoContact -TetherDemoEdit -TetherDemoPicture $p; done
-          shot picture-review-poster -TetherDemoContact -TetherDemoEdit -TetherDemoPicture review -TetherDemoPoster
-          shot photo-call -TetherDemoCall -TetherDemoPhoto
           find ~/Library/Logs/DiagnosticReports -name 'Tether*' -exec cp {} out/ \; 2>/dev/null || true
       - name: Unit tests of the photos and the copied contacts
         working-directory: ios

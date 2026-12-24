@@ -85,6 +85,37 @@ class SmsRepoTest {
         assertEquals(listOf(m2), Phone.smsIds())
     }
 
+    /** SimBridge: the provider numbers a new text like the deleted newest one, so its id is not above the last. */
+    @Test fun aTextWithADeletedTextsIdIsNews() {
+        val seen = ArrayList<String>()
+        val poll = { seen.clear(); repo.poll { seen += it.body } }
+        fun insert(id: Long, body: String, date: Long, type: Int = 1) = Phone.db.execSQL(
+            "INSERT INTO sms (_id, thread_id, address, body, date, type, read) VALUES ($id, 1, '+10000000001', '$body', $date, $type, 0)")
+        val t = System.currentTimeMillis() - 60_000
+        insert(10, "a", t); insert(11, "b", t + 1); insert(12, "c", t + 2)
+        poll()
+        assertEquals(listOf("a", "b", "c"), seen); assertFalse(repo.isAgain(12))
+
+        // The newest is deleted and the next one takes its id before anyone looked.
+        repo.delete(listOf(12), null); insert(12, "d", t + 3)
+        poll(); assertEquals(listOf("d"), seen); assertTrue("the client may still have the old 12", repo.isAgain(12))
+        poll(); assertEquals(emptyList<String>(), seen)
+
+        // Two are deleted, one comes.
+        repo.delete(listOf(11, 12), null); insert(11, "e", t + 4)
+        poll(); assertEquals(listOf("e"), seen)
+        insert(12, "f", t + 5)
+        poll(); assertEquals(listOf("f"), seen); assertTrue(repo.isAgain(12))
+        insert(13, "g", t + 6)
+        poll(); assertEquals(listOf("g"), seen); assertFalse(repo.isAgain(13))
+
+        // Only a deletion: nothing is news, and the next text still is.
+        repo.delete(listOf(12, 13), null)
+        poll(); assertEquals(emptyList<String>(), seen)
+        insert(12, "h", t + 7)
+        poll(); assertEquals(listOf("h"), seen)
+    }
+
     @Test fun pollAdvancesLastPushedAndSendChecksInputsAndDryRun() {
         val existing = Phone.sms("+10000000001", "old")
         val firstNew = Phone.sms("+10000000001", "second")

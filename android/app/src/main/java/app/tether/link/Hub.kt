@@ -221,11 +221,10 @@ class Hub(private val app: TetherApp) : ConnectionListener {
         if (app.prefs.getBoolean("airplane_by_tether", false)) bg { airplaneFailSafe(true) }
         // Call events go out from the Telecom callback itself, ahead of anything queued (ring latency).
         CallRegistry.addListener { info -> onCall(info) }
-        app.sms.observe { s -> pushNewSms(s) }
+        listenForNews()
         // Start from the newest row now, so the first call logged after a restart is pushed live too.
         bg { if (lastCallId < 0) lastCallId = app.callLog.since(0, 1).lastOrNull()?.id ?: 0 }
         bg { reachForMissedCalls() }   // from here on
-        app.callLog.observe { bg { pushRecentCalls() } }
         // Read on the Android phone itself (or by its SMS app): the iPhone follows, at most every 2 s.
         app.sms.changeListener = {
             if (unreadPushPending.compareAndSet(false, true)) work.schedule({
@@ -249,6 +248,19 @@ class Hub(private val app: TetherApp) : ConnectionListener {
         // JIT-compile the Opus encoder/decoder now: cold, the first seconds of a call cost 3-4× more per frame.
         Thread({ runCatching { OpusCodec().apply { repeat(300) { i -> encode(ShortArray(320) { ((it * 37 + i) % 2000 - 1000).toShort() }).forEach { f -> decode(f) } } } } }, "opus-warmup")
             .apply { priority = Thread.MIN_PRIORITY }.start()
+    }
+
+    /** New texts and calls, as Android tells of them; again later when a permission was still missing. */
+    private fun listenForNews() {
+        app.sms.observe { s -> pushNewSms(s) }
+        app.callLog.observe { bg { pushRecentCalls() } }
+    }
+
+    /** SimBridge: once a minute, and with every alarm, also without being told: some phones hold such news back. */
+    private fun lookForNews() {
+        listenForNews()
+        runCatching { pollSms() }
+        runCatching { pushRecentCalls() }
     }
 
     // ------------------------------------------------------------------ connection lifecycle
@@ -406,7 +418,7 @@ class Hub(private val app: TetherApp) : ConnectionListener {
     /** [LinkAlarm]: every 10 to 30 minutes, also while this phone sleeps. */
     fun alarm() {
         val away = iphoneAway()
-        if (away) reach("still away") else bg { watchdog() }
+        if (away) { bg { lookForNews() }; reach("still away") } else bg { watchdog() }
         LinkAlarm.set(app, LinkPolicy.alarmMs(if (away) SystemClock.elapsedRealtime() - awaySince else null))
     }
 
@@ -419,7 +431,9 @@ class Hub(private val app: TetherApp) : ConnectionListener {
         if (c.kind != "iphone" || c.transport.dry || c.transport.label == "memory") return
         val at = SystemClock.elapsedRealtime()
         Awake.hold(app, limits.endMs + 5_000)
-        work.schedule({ if (c.isUp && c.lastRx < at) LinkLog.add("no answer to the wake for $what: again, ${wake(c)}") }, limits.againMs, TimeUnit.MILLISECONDS)
+        work.schedule({
+            if (c.isUp) LinkLog.add(if (c.lastRx < at) "no answer to the wake for $what: again, ${wake(c)}" else "the iPhone answered the wake for $what")
+        }, limits.againMs, TimeUnit.MILLISECONDS)
         work.schedule({ if (c.isUp && c.lastRx < at) c.close("no answer to a wake for $what") }, limits.endMs, TimeUnit.MILLISECONDS)
     }
 
@@ -703,20 +717,32 @@ class Hub(private val app: TetherApp) : ConnectionListener {
         if (news.isEmpty()) return
         lastCallId = news.maxOf { it.id }
         broadcast(Message(T.CALLS_BATCH, JSONObject().put("items", JSONArray(news.map { it.json() })).put("more", false)))
-        if (news.any { it.type == 3 }) targets().forEach { wake(it); expectAnswer(it, "a missed call", LinkPolicy.ANSWER_NEWS) }
+        if (news.any { it.type == 3 }) targets().forEach {
+            LinkLog.add("a missed call, ${late(news.last { n -> n.type == 3 }.date)}: sent to ${it.name}, wake: ${wake(it)}")
+            expectAnswer(it, "a missed call", LinkPolicy.ANSWER_NEWS)
+        }
     }
 
     /** SimBridge: one path for every new text, so the iPhone is always woken (it was not when SmsReceiver found it first). */
     private fun pushNewSms(s: app.tether.core.Sms) {
         if (!forwardable(s)) return
         val rings = s.box == 1 && !app.lists.isMuted(s.thread)
-        if (rings) { Awake.hold(app, 15_000); reach("a new text") }
+        if (rings) { Awake.hold(app, 15_000); LinkLog.add("a new text, ${late(s.date)}"); reach("a new text") }
+        val again = app.sms.isAgain(s.id)
         targets(real = !TestGuards.isTestNumber(s.addr)).forEach {
+            // The client may still have the deleted text that had this id: it goes first, else the new one is no news there.
+            if (again) it.send(Message(T.SMS_DELETED, JSONObject().put("ok", true).put("ids", JSONArray(listOf(s.id)))))
             it.send(Message(T.SMS_NEW, JSONObject().put("item", s.json())))
-            if (!app.lists.isMuted(s.thread)) wake(it)
-            if (rings) expectAnswer(it, "a text", LinkPolicy.ANSWER_NEWS)
+            val woken = if (!app.lists.isMuted(s.thread)) wake(it) else "none (muted)"
+            if (rings) {
+                LinkLog.add("the new text is sent to ${it.name}, wake: $woken")
+                expectAnswer(it, "a text", LinkPolicy.ANSWER_NEWS)
+            }
         }
     }
+
+    /** For the link log: how long after it came this app noticed a text or a call. */
+    private fun late(date: Long): String = "noticed ${((System.currentTimeMillis() - date) / 1000).coerceAtLeast(0)} s after it came"
 
     /** Returns how many new texts were pushed. */
     fun pollSms(): Int { var n = 0; app.sms.poll { s -> n++; pushNewSms(s) }; return n }
@@ -1040,6 +1066,7 @@ class Hub(private val app: TetherApp) : ConnectionListener {
 
     private fun watchdog() {
         audioCtl.execute { keepHelperWarm() }
+        bg { lookForNews() }
         if (targets().isNotEmpty()) lastClientSeen = SystemClock.elapsedRealtime()
         for (c in conns) {
             val now = SystemClock.elapsedRealtime()
@@ -1724,7 +1751,10 @@ class Hub(private val app: TetherApp) : ConnectionListener {
             if (want && !running) start(o!!)
             else if (!want && running && !hold) stop()
             else if (running && o != null && target !== o) retarget(o)
-            else if (running) { checkMethods(); muteLocalMic(true); quietLocalEarpiece(true) }
+            else if (running) {
+                checkMethods(); muteLocalMic(true); quietLocalEarpiece(true)
+                if (SystemClock.elapsedRealtime() - bridgedAt < 5_000) offLoudspeaker()   // some phones pick the route after the answer
+            }
             if (running) updateActive()
             if (changed) broadcastCalls()
             // Keep the helper alive between calls too, so answering never waits for a launch.
@@ -1736,7 +1766,7 @@ class Hub(private val app: TetherApp) : ConnectionListener {
         /** At process start: a call volume an earlier process lowered for a bridged call comes back (SavedVolume). */
         fun restoreVolume() {
             lock.lock()
-            try { if (!running && savedVolume.saved) { LinkLog.add("call audio: the call volume lowered by an earlier run is put back"); quietLocalEarpiece(false) } }
+            try { if (!running && savedVolume.saved) { LinkLog.add("call audio: the call volume lowered by an earlier run is put back"); quietLocalEarpiece(false); earpieceBack() } }
             finally { lock.unlock() }
         }
 
@@ -1788,6 +1818,7 @@ class Hub(private val app: TetherApp) : ConnectionListener {
                     }
                 }
             }
+            offLoudspeaker()
             quietLocalEarpiece(true) // before the helper starts, so the saved level is the user's
             startHelper(k.rate, uplinkPreference.preferred.wire)
             c.sendUrgent(startMessage(k))
@@ -1876,6 +1907,7 @@ class Hub(private val app: TetherApp) : ConnectionListener {
             telecomWanted = false
             muteLocalMic(false)
             quietLocalEarpiece(false)
+            earpieceBack()
             t?.let { LinkService.running?.peripheral?.tune(it.transport.address, high = false) }
             Log.i(TAG, "call audio stopped (down $downFrames frames, avg encode ${if (downFrames > 0) encodeNanos / downFrames / 1000 else 0} µs; " +
                 "up $upFrames frames, avg decode ${if (upFrames > 0) decodeNanos / upFrames / 1000 else 0} µs)")
@@ -1920,6 +1952,22 @@ class Hub(private val app: TetherApp) : ConnectionListener {
             } catch (t: Throwable) {
                 Log.w(TAG, "volume change refused: ${t.message}")
             }
+        }
+
+        /** SimBridge: a call the iPhone takes leaves this phone's loudspeaker, whose lowest step fills a room. */
+        private fun offLoudspeaker() {
+            if (CallRegistry.audioNow()?.route != android.telecom.CallAudioState.ROUTE_SPEAKER) return
+            if (CallRegistry.speaker(false)) LinkLog.add("call audio: this phone's loudspeaker is switched off for the bridged call")
+        }
+
+        /**
+         * SimBridge: the helper mutes the earpiece of a Qualcomm phone in the audio hardware (CallAudio.earpieceRxMute)
+         * and lifts it at the call's end. Should it have died in the call, this app lifts it: the next call taken on
+         * this phone would have no sound.
+         */
+        private fun earpieceBack() {
+            if (CallAudio.silence != CallAudio.Silence.QUALCOMM) return
+            runCatching { am.setParameters(CallAudio.rxDeviceMute(false)) }.onFailure { Log.w(TAG, "earpiece mute not lifted: ${it.message}") }
         }
 
         fun onUplink(payload: ByteArray) {

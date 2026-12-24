@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.3.1 — 2026-12-24
+
+- Android: a call taken on the iPhone is no longer heard from the Android phone. On Qualcomm phones like the Xiaomi 12 Lite
+  the earpiece only went to its lowest step; now it is muted in the audio hardware, as on Samsung's Qualcomm phones, and
+  the loudspeaker is switched off. Should that mute also silence the call for the iPhone, it is lifted within seconds.
+- A text that came after the newest one was deleted on the Android phone could go unnoticed, because Android gives it the
+  deleted one's number.
+- Android: looks for new texts and calls once a minute as well, should the phone hold back the news of them, and starts to
+  listen for them as soon as the permission is given.
+- Android: the link log says when a new text or missed call was noticed, whether it was sent and whether the iPhone answered.
+
 ## 2.3.0 — 2026-12-24
 
 - Texts and missed calls reach the iPhone while its app is in the background or closed. When the iPhone had no session,

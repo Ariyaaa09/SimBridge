@@ -81,7 +81,8 @@ class CallLogRepo(private val ctx: Context, private val subs: SimRepo) {
             override fun onChange(selfChange: Boolean) = onChange()
         }
         observer = o
-        try { ctx.contentResolver.registerContentObserver(CallLog.Calls.CONTENT_URI, true, o) } catch (_: SecurityException) {}
+        // Without the permission: asked again later (Hub.listenForNews).
+        try { ctx.contentResolver.registerContentObserver(CallLog.Calls.CONTENT_URI, true, o) } catch (_: SecurityException) { observer = null }
     }
 }
 

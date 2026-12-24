@@ -1083,8 +1083,15 @@ final class AppModel {
         if smsIndex.count != arr.count { smsIndex = Dictionary(arr.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { a, _ in a }) }
         var fresh: [Sms] = []
         for m in sms {
-            if let i = smsIndex[m.id] { arr[i] = m } else { smsIndex[m.id] = arr.count; arr.append(m); fresh.append(m) }
+            if let i = smsIndex[m.id] {
+                // SimBridge: Android gives a deleted newest text's id to the next one: that one is news too.
+                let old = arr[i]
+                if m.incoming, m.date > old.date, m.body != old.body || m.addr != old.addr { fresh.append(m) }
+                arr[i] = m
+            } else { smsIndex[m.id] = arr.count; arr.append(m); fresh.append(m) }
         }
+        // Likewise: "read up to that id" was said of the deleted text.
+        for m in fresh where m.incoming && !m.read && (data.readUpTo[m.thread] ?? 0) >= m.id { data.readUpTo[m.thread] = m.id - 1 }
         // Drop local placeholders (negative ids) that the provider has now confirmed (same address + body).
         if arr.contains(where: { $0.id < 0 }) {
             // A provider row confirms a placeholder only if it was written after the placeholder (minus clock skew),

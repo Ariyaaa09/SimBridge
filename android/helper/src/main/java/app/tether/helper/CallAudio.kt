@@ -681,7 +681,8 @@ object CallAudio {
      *   group) and `telephony_tx` (media) are capped by it. A Honor 200 (SM7550, MagicOS 10) heard `policy_mix` in its
      *   self-test outside a bridged call, and the far end heard nothing of the iPhone in bridged calls with the stream
      *   muted. The earpiece is quieted by the app's lowest-step volume hold instead, which sets the earpiece's own
-     *   volume only. Its HAL has no microphone key; Android's mic mute (Telecom) mutes the whole Tx path unless the
+     *   volume only. SimBridge: and by the HAL's Rx device mute, as on Samsung's Qualcomm phones ([earpieceRxMute]):
+     *   the lowest step is still heard. Its HAL has no microphone key; Android's mic mute (Telecom) mutes the whole Tx path unless the
      *   injection is the in-call music use case (hardware/qcom/audio voice.c, voice_set_mic_mute), which the
      *   interception track is not.
      * - MediaTek: Set_SpeechCall_DL_Mute / Set_SpeechCall_UL_Mute (the UL key mutes the microphone source only). The
@@ -753,12 +754,34 @@ object CallAudio {
         am.setParameters("device_mute=${if (on) "true" else "false"};direction=$direction")
     }
 
-    private fun qcDeviceMutes(rx: Boolean, tx: Boolean) {
+    /** One change at a time: the keeper must never put a mute back right after it was lifted at a call's end. */
+    private val muteLock = Any()
+
+    private fun qcDeviceMutes(rx: Boolean, tx: Boolean) = synchronized(muteLock) {
         deviceRx = rx; deviceTx = tx
         deviceMute("rx", rx)
         deviceMute("tx", tx)
         if (rx || tx) startKeeper() else stopKeeper()
     }
+
+    /**
+     * SimBridge: the earpiece (or the loudspeaker) of a Qualcomm phone that is not a Samsung (the Xiaomi 12 Lite): the
+     * same Rx device mute as on the Galaxy A73, which has the same chip (SM7325). The lowest volume step alone is still
+     * heard beside the phone. Only the Rx side is written: the microphone there is muted through Telecom, which this
+     * HAL turns into its Tx device mute. [RxMuteGuard] lifts it if the call capture goes silent with it.
+     */
+    fun earpieceRxMute(on: Boolean) = synchronized(muteLock) {
+        deviceRx = on
+        deviceMute("rx", on)
+        if (deviceRx || deviceTx) startKeeper() else stopKeeper()
+    }
+
+    /** The capture went silent with the Rx mute on ([RxMuteGuard]): not used again until the helper starts anew. */
+    @Volatile var rxMuteStopsCapture = false
+
+    /** Whether a bridged call mutes the Rx device on a phone of this kind; [codecEar]: the codec has it off already. */
+    fun usesRxMute(silence: Silence, codecEar: Boolean, stopsCapture: Boolean): Boolean =
+        silence == Silence.QUALCOMM && !codecEar && !stopsCapture
 
     /**
      * One UI sets the call's volume and mutes again on routing events (the screen turning off, the proximity sensor),
@@ -772,10 +795,12 @@ object CallAudio {
             var reapplied = 0
             while (deviceRx || deviceTx) {
                 try {
-                    Thread.sleep(150)
+                    Thread.sleep(if (silence == Silence.QUALCOMM) 300 else 150)
+                    synchronized(muteLock) {
+                        if (deviceRx) deviceMute("rx", true)
+                        if (deviceTx) deviceMute("tx", true)
+                    }
                     if (!deviceRx && !deviceTx) break
-                    if (deviceRx) deviceMute("rx", true)
-                    if (deviceTx) deviceMute("tx", true)
                     if (streamMuted && !am.isStreamMute(AudioManager.STREAM_VOICE_CALL)) {
                         am.adjustStreamVolume(AudioManager.STREAM_VOICE_CALL, AudioManager.ADJUST_MUTE, 0)
                         if (reapplied++ < 20) ShellEnv.log("earpiece keeper: the voice-call stream was unmuted; muted again")
@@ -850,8 +875,11 @@ object CallAudio {
                     if (!muted) qcDeviceMutes(rx = false, tx = false)
                     // A rooted Qualcomm phone: the earpiece off in the codec (CodecMic), the downlink still captured.
                     val ear = muted && CodecMic.earpiece(true)
+                    val rx = muted && usesRxMute(mode, ear, rxMuteStopsCapture)
+                    if (rx) earpieceRxMute(true)
                     Local(when {
                         ear -> "codec earpiece=off mic=0 (root)"
+                        rx -> "earpiece: Rx device mute on, call volume held at its lowest step"
                         muted -> "voice stream not muted: call volume held at its lowest step"
                         else -> "voice stream restored"
                     }, true)

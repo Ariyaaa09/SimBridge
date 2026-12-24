@@ -189,6 +189,42 @@ class PathOpener<T : Any>(
 }
 
 /**
+ * SimBridge: the Rx device mute ([CallAudio.earpieceRxMute]) must not take the far end away from the iPhone. Where the
+ * call capture gives sound with the mute on, nothing more happens. Where it gives only zeros in the first [quiet]
+ * seconds of the active call the mute is lifted; a silent far end looks the same, so once there is sound the mute is
+ * tried again, and only zeros right after that show that it is the mute: then it stays off. Pure; one per call.
+ */
+class RxMuteGuard(private val quiet: Int = 5, private val again: Int = 3) {
+    enum class Act { LIFT, MUTE, GIVE_UP }
+    private enum class Phase { TRYING, LIFTED, RETRYING, DONE }
+    private var phase = Phase.TRYING
+    private var count = 0
+
+    /** One second of the call: whether it is active, and the capture's non-zero samples in it. */
+    fun second(active: Boolean, nonZero: Int): Act? {
+        val sound = nonZero >= RedirectGuard.ALIVE_SAMPLES
+        return when (phase) {
+            Phase.DONE -> null
+            Phase.TRYING -> when {
+                sound -> { phase = Phase.DONE; null }
+                active && ++count >= quiet -> { go(Phase.LIFTED); Act.LIFT }
+                else -> null
+            }
+            Phase.LIFTED -> {
+                count = if (sound) count + 1 else 0
+                if (count >= 2) { go(Phase.RETRYING); Act.MUTE } else null
+            }
+            // The first second may still hold sound from before the mute.
+            Phase.RETRYING -> if (sound) { silent = 0; if (++count >= 2) phase = Phase.DONE; null }
+                else if (++silent >= again) { phase = Phase.DONE; Act.GIVE_UP } else null
+        }
+    }
+
+    private var silent = 0
+    private fun go(p: Phase) { phase = p; count = 0 }
+}
+
+/**
  * Watches one call's audio paths once a second and says, once each, what a person reporting "no audio" needs to know
  * (issues #13, #14): the downlink capture delivering nothing or only zeros although the call is active, the injected
  * uplink not being taken by the phone (its play position standing still), the track not routed to the call. Pure.

@@ -2,6 +2,7 @@ package app.tether.helper
 
 import app.tether.helper.CallAudio.Silence
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -44,6 +45,33 @@ class VendorKeysTest {
         for (muted in listOf(true, false)) for (mic in listOf(true, false))
             assertTrue(CallAudio.localKeys(Silence.SAMSUNG_QUALCOMM, muted, mic).none { it.startsWith("l_voice") })
         assertNull(CallAudio.micKey(Silence.SAMSUNG_QUALCOMM, true)); assertNull(CallAudio.micKey(Silence.SAMSUNG_QUALCOMM, false))
+    }
+
+    @Test fun qualcommPhonesThatAreNoSamsungsMuteTheirEarpieceWhileTheIphoneHasTheCall() {
+        assertTrue("the Xiaomi 12 Lite", CallAudio.usesRxMute(Silence.QUALCOMM, codecEar = false, stopsCapture = false))
+        assertFalse("off in the codec already", CallAudio.usesRxMute(Silence.QUALCOMM, codecEar = true, stopsCapture = false))
+        assertFalse("it silenced the capture before", CallAudio.usesRxMute(Silence.QUALCOMM, codecEar = false, stopsCapture = true))
+        for (s in Silence.entries - Silence.QUALCOMM) assertFalse("$s has its own way", CallAudio.usesRxMute(s, codecEar = false, stopsCapture = false))
+    }
+
+    /** What [RxMuteGuard] does in a call whose capture gives [sound] in each second while [muted]. */
+    private fun guarded(seconds: Int, activeFrom: Int = 0, sound: (Int, Boolean) -> Boolean): List<Pair<Int, RxMuteGuard.Act>> {
+        val g = RxMuteGuard(); var muted = true
+        return buildList {
+            for (i in 1..seconds) g.second(active = i > activeFrom, nonZero = if (sound(i, muted)) 4000 else 0)?.let {
+                add(i to it); muted = it == RxMuteGuard.Act.MUTE
+            }
+        }
+    }
+
+    @Test fun theEarpieceMuteNeverCostsTheIphoneTheCall() {
+        assertEquals("the capture works with the mute", emptyList<Any>(), guarded(60) { _, _ -> true })
+        assertEquals("and stays muted in later silence", emptyList<Any>(), guarded(60) { i, _ -> i == 1 })
+        assertEquals("nothing is decided while it rings", emptyList<Any>(), guarded(24, activeFrom = 20) { _, _ -> false })
+        // The mute silences the capture: lifted after 5 s, tried once more, then off for good.
+        assertEquals(listOf(5 to RxMuteGuard.Act.LIFT, 7 to RxMuteGuard.Act.MUTE, 10 to RxMuteGuard.Act.GIVE_UP), guarded(60) { _, muted -> !muted })
+        // The far end just said nothing for 20 s: muted again once it speaks.
+        assertEquals(listOf(5 to RxMuteGuard.Act.LIFT, 22 to RxMuteGuard.Act.MUTE), guarded(60) { i, _ -> i > 20 })
     }
 
     @Test fun theMicrophoneKeyAlone() {

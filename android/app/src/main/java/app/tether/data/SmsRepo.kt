@@ -28,6 +28,18 @@ class SmsRepo(private val ctx: Context) {
     private var lastPushed: Long
         get() = prefs.getLong("last_pushed", -1)
         set(v) = prefs.edit().putLong("last_pushed", v).apply()
+    /** When the newest text handed on came: Android gives the id of a deleted newest text to the next one. */
+    private var lastDate: Long
+        get() = prefs.getLong("last_date", 0)
+        set(v) = prefs.edit().putLong("last_date", v.coerceAtMost(System.currentTimeMillis())).apply()
+    /** The highest id ever handed on: a text at or below it that is new has the id of a deleted one. */
+    private var peak: Long
+        get() = prefs.getLong("peak", 0)
+        set(v) = prefs.edit().putLong("peak", v).apply()
+    private val again = java.util.Collections.synchronizedSet(LinkedHashSet<Long>())
+
+    /** Whether the text [id] handed on just now has the id of an earlier, deleted one. */
+    fun isAgain(id: Long): Boolean = id in again
 
     fun maxId(): Long = query("_id > ?", arrayOf("0"), "_id DESC", 1).firstOrNull()?.id ?: 0
 
@@ -70,7 +82,13 @@ class SmsRepo(private val ctx: Context) {
 
     fun observe(onNew: (Sms) -> Unit) {
         if (observer != null) return
-        if (lastPushed < 0) lastPushed = maxId()
+        if (ctx.checkSelfPermission(android.Manifest.permission.READ_SMS) != android.content.pm.PackageManager.PERMISSION_GRANTED) return   // asked again later
+        synchronized(this) {
+            val top = newest()
+            if (lastPushed < 0) lastPushed = top?.id ?: 0
+            if (lastDate == 0L && top?.id == lastPushed) lastDate = top.date
+            if (peak < lastPushed) peak = lastPushed
+        }
         val o = object : ContentObserver(Handler(thread.looper)) {
             override fun onChange(selfChange: Boolean) {
                 // A provider error must not take the whole app (and the call link) down.
@@ -79,8 +97,10 @@ class SmsRepo(private val ctx: Context) {
             }
         }
         observer = o
-        ctx.contentResolver.registerContentObserver(Uri.parse("content://sms"), true, o)
+        try { ctx.contentResolver.registerContentObserver(Uri.parse("content://sms"), true, o) } catch (_: SecurityException) { observer = null }
     }
+
+    private fun newest(): Sms? = query("_id > ?", arrayOf("0"), "_id DESC", 1).firstOrNull()
 
     /** Called by the observer and by SmsReceiver (the provider may lag the broadcast). */
     /**
@@ -89,9 +109,27 @@ class SmsRepo(private val ctx: Context) {
      */
     fun poll(onNew: (Sms) -> Unit) {
         val news = synchronized(this) {
-            since(lastPushed.coerceAtLeast(1), 200).also { l -> l.maxOfOrNull { it.id }?.let { if (it > lastPushed) lastPushed = it } }
+            val reused = usedAgain()
+            val l = reused + since(lastPushed.coerceAtLeast(1), 200)
+            again.addAll(l.map { it.id }.filter { it <= peak })
+            l.maxOfOrNull { it.id }?.let { if (it > lastPushed) lastPushed = it; if (it > peak) peak = it }
+            l.maxOfOrNull { it.date }?.let { if (it > lastDate) lastDate = it }
+            l
         }
         for (s in news) onNew(s)
+    }
+
+    /**
+     * SimBridge: the newest texts were deleted and new ones have their ids, so "a higher id than the last" misses them:
+     * they are the received texts at or below that id that came after everything handed on so far.
+     */
+    private fun usedAgain(): List<Sms> {
+        if (lastPushed <= 0 || lastDate <= 0) return emptyList()
+        val top = newest() ?: return emptyList()
+        if (top.id > lastPushed || (top.id == lastPushed && top.date <= lastDate)) return emptyList()
+        val l = query("_id <= ? AND date > ? AND type = 1", arrayOf(lastPushed.toString(), lastDate.toString()), "_id ASC", 50)
+        lastPushed = top.id
+        return l
     }
 
     /** The newest text already handed on (SimBridge: SmsReceiver stops looking once anyone has handed on a newer one). */

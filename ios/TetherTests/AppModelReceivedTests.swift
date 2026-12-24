@@ -54,6 +54,17 @@ final class AppModelReceivedTests: XCTestCase {
         XCTAssertEqual(m.unreadTotal, 0)
     }
 
+    /// SimBridge: Android gives a deleted newest text's id to the next text. That one is unread news, not the old row.
+    func testAReusedIdIsANewText() {
+        feed(m, wire(MsgType.smsNew, SmsNewW(item: sms(7, thread: 1, date: 1000))))
+        m.data.readUpTo[1] = 7
+        XCTAssertEqual(m.unreadTotal, 0)
+        var next = sms(7, thread: 1, date: 2000); next.body = "another text"
+        feed(m, wire(MsgType.smsNew, SmsNewW(item: next)))
+        XCTAssertEqual(m.data.sms.map(\.body), ["another text"])
+        XCTAssertEqual(m.unreadTotal, 1)
+    }
+
     /// The Android phone's field names for sms.new (pinned as JSON, not through the Swift struct).
     func testSmsNewWireFields() {
         feed(m, wireJSON(MsgType.smsNew, #"{"item":{"id":9,"thread":3,"addr":"+10000000002","body":"hi","date":1,"box":1,"read":false,"sub":2}}"#))

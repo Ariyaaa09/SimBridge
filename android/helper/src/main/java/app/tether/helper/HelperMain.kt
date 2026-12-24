@@ -761,6 +761,8 @@ object HelperMain {
         /** Once a second: what a person reporting "no audio" needs in the link log (PathWatch). */
         private fun startWatch(gen: Int) {
             val w = PathWatch(testLine)
+            // The test line's far end plays nothing: its zeros say nothing about the mute.
+            val rxGuard = if (testLine) null else RxMuteGuard()
             threads.add(Thread({
                 var lastPlayed = -1L; var lastWrites = 0
                 var lastInj: Inject? = null
@@ -770,6 +772,20 @@ object HelperMain {
                     repeat(10) { if (running && callGen == gen) Thread.sleep(100) }
                     if (!running || callGen != gen) break
                     val (df, dnz) = watchMeter.take()
+                    if (rxGuard != null && CallAudio.usesRxMute(CallAudio.silence, CodecMic.earpieceReady, CallAudio.rxMuteStopsCapture)) {
+                        val act = rxGuard.second(callActive, dnz)
+                        if (act != null && running && callGen == gen) {
+                            if (act == RxMuteGuard.Act.GIVE_UP) CallAudio.rxMuteStopsCapture = true
+                            CallAudio.earpieceRxMute(act == RxMuteGuard.Act.MUTE)
+                            val text = when (act) {
+                                RxMuteGuard.Act.LIFT -> "nothing heard from the far end yet: the phone's own earpiece mute is lifted to see whether it is the cause"
+                                RxMuteGuard.Act.MUTE -> "the far end is heard: the phone's own earpiece is muted again"
+                                RxMuteGuard.Act.GIVE_UP -> "this phone's earpiece mute also silences the call for the iPhone: not used any more, the earpiece stays at its lowest step"
+                            }
+                            ShellEnv.log("earpiece: $text")
+                            info(JSONObject().put("path", JSONObject().put("event", "earpiece").put("note", text)))
+                        }
+                    }
                     val inj = inject
                     if (inj !== lastInj) { if (lastInj != null) w.rearmUplink(); lastInj = inj; lastPlayed = -1 }
                     val played = inj?.playedFrames() ?: -1

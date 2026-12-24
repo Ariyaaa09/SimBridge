@@ -57,6 +57,8 @@ struct LinkView: View {
                     WakeSection()
                 }
 
+                LockSection()
+
                 SigningSection()
 
                 if let s = model.status {

@@ -181,6 +181,7 @@ final class AppModel {
         extensionPort = LinkExtensionPort(link: link)
         link.delegate = LinkBridge.shared
         link.log = { msg in NSLog("[link] %@", msg); LinkJournal.shared.add(msg) }
+        link.onActivity = { DispatchQueue.main.async { MainActor.assumeIsolatedCompat { BackgroundStay.shared.extend() } } }
         link.onSignal = { v in DispatchQueue.main.async { MainActor.assumeIsolatedCompat { AppModel.shared.signalRead(v) } } }
         rebuildIndex()
         registerExtensions()
@@ -878,7 +879,7 @@ final class AppModel {
                 if let st = data.lastStatus { BatteryAlert.shared.update(level: st.battery, charging: st.charging) }
             case MsgType.smsBatch:
                 let b = try Control.body(SmsBatch.self, from: payload)
-                let recent = Int64(Date().addingTimeInterval(-6 * 3600).timeIntervalSince1970 * 1000)
+                let recent = Self.newsSince()
                 merge(sms: b.items, notify: incrementalSync && b.items.contains { $0.incoming && !$0.read && $0.date > recent },
                       remember: incrementalSync)
                 if !b.more {
@@ -978,11 +979,14 @@ final class AppModel {
                 // (Int64.max marks a first sync in progress, saved with the snapshot: it survives the app being killed.)
                 if data.recentsSeenUpTo == nil { data.recentsSeenUpTo = data.recents.isEmpty ? Int64.max : (data.recents.map(\.id).max() ?? 0) }
                 let firstCallSync = data.recentsSeenUpTo == Int64.max
-                // A call missed in the last 10 minutes that we did not know yet: notify, as Phone does.
+                // Missed calls we did not know yet: notify, as Phone does. An older one (missed while the phones were
+                // apart) says when it was; not while the app is open, where Calls shows them.
                 let known = data.recents.map(\.id).max() ?? 0
-                let fresh = Int64(Date().addingTimeInterval(-600).timeIntervalSince1970 * 1000)
-                for c in b.items where (c.type == 3) && c.id > known && c.date > fresh && !isBlocked(c.num) && !data.recents.isEmpty && !firstCallSync {
-                    Notifications.shared.showMissedCall(c, from: c.name ?? displayName(c.num), sim: simName(c.sub))
+                if !data.recents.isEmpty && !firstCallSync {
+                    let missed = b.items.filter { $0.type == 3 && $0.id > known && !isBlocked($0.num) }
+                    for (c, late) in Self.missedToTell(missed, now: Date(), open: appActive) {
+                        Notifications.shared.showMissedCall(c, from: c.name ?? displayName(c.num), sim: simName(c.sub), at: late ? CallText.when(c.date) : nil)
+                    }
                 }
                 var byId = Dictionary(uniqueKeysWithValues: data.recents.map { ($0.id, $0) })
                 for c in b.items { byId[c.id] = c }
@@ -1110,7 +1114,7 @@ final class AppModel {
         persist()
         if notify {
             // Only texts that are still unread and recent: a reconnect must not replay old or already-read ones.
-            let recent = Int64(Date().addingTimeInterval(-6 * 3600).timeIntervalSince1970 * 1000)
+            let recent = Self.newsSince()
             for m in fresh where m.incoming && !m.read && m.date > recent && !(appActive && openThread == m.thread) && !isMuted(m.thread) && !isBlocked(m.addr) {
                 Notifications.shared.showSms(m, from: displayName(m.addr), photo: photo(for: m.addr), sim: simName(m.sub))
             }
@@ -1119,6 +1123,16 @@ final class AppModel {
     }
 
     func sendAudio(_ f: AudioFrame) { link.sendAudio(f) }
+
+    /// Texts and missed calls that come with a sync are told if they are newer than this: a day back.
+    nonisolated static func newsSince(_ now: Date = Date()) -> Int64 { Int64(now.addingTimeInterval(-24 * 3600).timeIntervalSince1970 * 1000) }
+
+    /// Which missed calls to notify, oldest first, and whether each needs its time said (over 10 minutes ago): those of
+    /// the last day, the newest 10; only the fresh ones while the app is open.
+    nonisolated static func missedToTell(_ calls: [CallEntry], now: Date, open: Bool) -> [(CallEntry, Bool)] {
+        let fresh = Int64(now.addingTimeInterval(-600).timeIntervalSince1970 * 1000)
+        return calls.filter { $0.date > (open ? fresh : newsSince(now)) }.sorted { $0.date < $1.date }.suffix(10).map { ($0, $0.date <= fresh) }
+    }
 }
 
 /// Hops link delegate callbacks (link queue) onto the main actor.

@@ -52,18 +52,17 @@ jobs:
             sleep ${wait:-25}; xcrun simctl io "$dev" screenshot "out/$n.png"; }
           shot warmup -TetherDemoRecents
           wait=40   # a slow Simulator needs its time
-          shot call -TetherDemoCall
-          shot call-photo -TetherDemoCall -TetherDemoPhoto
-          shot call-keypad -TetherDemoCall -TetherDemoKeypad ""
+          shot lock -TetherDemoLock
+          shot lock-call -TetherDemoLock -TetherDemoCall
+          shot settings -TetherDemoWake
           shot calls-card -TetherDemoRecents -TetherDemoCard
-          shot photo-contact -TetherDemoContact -TetherDemoPhoto
           find ~/Library/Logs/DiagnosticReports -name 'Tether*' -exec cp {} out/ \; 2>/dev/null || true
       - name: Unit tests of the photos and the copied contacts
         working-directory: ios
         run: |
           dev=$(xcrun simctl list devices available | grep -E 'iPhone [0-9]+ Pro Max \(' | tail -1 | grep -oE '[0-9A-F-]{36}')
           xcodebuild -project Tether.xcodeproj -scheme Tether -destination "id=$dev" -derivedDataPath build -skipMacroValidation \
-            CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS=$(uname -m) test-without-building -only-testing:TetherTests/ContactPhotosTests -only-testing:TetherTests/ContactsMirrorTests 2>&1 \
+            CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS=$(uname -m) test-without-building -only-testing:TetherTests/ContactPhotosTests -only-testing:TetherTests/ContactsMirrorTests -only-testing:TetherTests/NewsTests 2>&1 \
             | grep -E "error:|Test Case|Executed|\*\*" | tail -40 | tee ../out/tests.txt
       - name: Tests of what was added here
         run: |

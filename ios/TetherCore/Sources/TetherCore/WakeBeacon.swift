@@ -12,9 +12,13 @@ public enum WakeBeacon {
     /// The minors the Android phone moves through, so that one of them is always newly entered.
     public static let slots = 4
 
-    /// One UUID per Android phone, from its public key.
-    public static func uuid(peripheralKey: Data) -> UUID {
-        let h = Array(SHA256.hash(data: Data("SimBridge wake beacon 1".utf8) + peripheralKey))
+    /// Which week it is (since 1970, UTC): the beacon has another UUID every week, so nobody can follow the phone by it.
+    public static func week(_ date: Date) -> Int64 { Int64((date.timeIntervalSince1970 / (7 * 86_400)).rounded(.down)) }
+
+    /// One UUID per Android phone and week, from the phone's public key.
+    public static func uuid(peripheralKey: Data, week: Int64) -> UUID {
+        let w = withUnsafeBytes(of: week.bigEndian) { Data($0) }
+        let h = Array(SHA256.hash(data: Data("SimBridge wake beacon 2".utf8) + peripheralKey + w))
         return UUID(uuid: (h[0], h[1], h[2], h[3], h[4], h[5], h[6], h[7], h[8], h[9], h[10], h[11], h[12], h[13], h[14], h[15]))
     }
 }

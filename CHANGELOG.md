@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.3.0 — 2026-12-24
+
+- Texts and missed calls reach the iPhone while its app is in the background or closed. When the iPhone had no session,
+  a new text or a missed call did not call it, and with its screen off the Android phone slept through the timers that
+  bring the iPhone back: everything waited until the iPhone app was opened. Now the end of a session, a text, a missed
+  call and a ringing call keep the Android phone awake for up to three minutes and call the iPhone (a wake notification,
+  a fresh Bluetooth link, the wake beacon), and an alarm looks again every 10 to 30 minutes.
+- A session iOS dropped without the Android phone knowing is found out by the next text or call: no answer to its wake
+  ends it, and the iPhone is called for a new one.
+- iPhone: asks iOS for the time a new session and its first sync need when it is woken in the background.
+- iPhone: missed calls and texts of the last day are notified when they come with a sync (it was 10 minutes and 6 hours);
+  an older missed call says when it was.
+- iPhone: asks once to switch on "Work when the app is closed", and says so when a permission for it is missing.
+- iPhone: Settings › Require Face ID. Calls ring and are answered without it.
+- The wake beacon has another number every week, so nobody can follow the Android phone by it. Both apps must be 2.3.
+- Android: every version from this one on is signed with the same key and installs over the one before.
+
 ## 2.2.0 — 2026-12-23
 
 - iPhone: a contact's card shows the last call with them (which way, when, how long), and Call History opens all of them.

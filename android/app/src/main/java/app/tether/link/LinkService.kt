@@ -40,11 +40,12 @@ class LinkService : Service() {
         running = this
         app.hub.startBackground()
         app.hub.addListener(uiListener)
-        ble = BlePeripheral(this, { WakeBeacon.uuid(app.keys.staticPublic) }) { t -> app.hub.onTransport(t) }
+        ble = BlePeripheral(this, { WakeBeacon.uuid(app.keys.staticPublic, WakeBeacon.week(System.currentTimeMillis())) }) { t -> app.hub.onTransport(t) }
         startBle()
         registerReceiver(btReceiver, IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED))
         LinkLog.init(this)
         LinkLog.add("service started")
+        LinkAlarm.set(this, app.tether.core.LinkPolicy.alarmMs(0))
         registerReceiver(aclReceiver, IntentFilter().apply {
             addAction(android.bluetooth.BluetoothDevice.ACTION_ACL_CONNECTED)
             addAction(android.bluetooth.BluetoothDevice.ACTION_ACL_DISCONNECTED)

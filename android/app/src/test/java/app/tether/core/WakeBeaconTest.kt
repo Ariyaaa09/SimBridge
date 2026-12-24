@@ -11,11 +11,17 @@ class WakeBeaconTest {
 
     /** The same key and value are in the iPhone's test (TetherCoreTests/WakeBeaconTests.swift). */
     @Test fun theUuidIsTheOneTheIphoneWatches() =
-        assertEquals("b1d1dbef-b49c-cc80-5854-a5dbb76aa8e1", WakeBeacon.uuid(key).toString())
+        assertEquals("9c61123a-a736-98bd-8705-7f65cee624fa", WakeBeacon.uuid(key, 2973).toString())
+
+    @Test fun everyWeekHasItsOwn() {
+        assertEquals("d3b66d23-2cc9-cdcb-1073-994d43c1e06c", WakeBeacon.uuid(key, 2974).toString())
+        assertEquals(2973L, WakeBeacon.week(2973L * 7 * 86_400_000))
+        assertEquals(2973L, WakeBeacon.week(2974L * 7 * 86_400_000 - 1))
+    }
 
     @Test fun theFrameIsAnIBeacon() {
-        val f = WakeBeacon.frame(WakeBeacon.uuid(key), 3).joinToString("") { "%02x".format(it) }
-        assertEquals("0215" + "b1d1dbefb49ccc805854a5dbb76aa8e1" + "0001" + "0003" + "c5", f)
+        val f = WakeBeacon.frame(WakeBeacon.uuid(key, 2973), 3).joinToString("") { "%02x".format(it) }
+        assertEquals("0215" + "9c61123aa73698bd87057f65cee624fa" + "0001" + "0003" + "c5", f)
     }
 
     @Test fun aShortDropSendsNothing() {
@@ -66,6 +72,17 @@ class WakeBeaconTest {
         assertTrue(p.urgent(20_000)); assertEquals(1, p.slot)
         val q = WakeBeaconPlan()
         assertTrue(q.urgent(0)); assertEquals(0, q.slot)   // before the first tick too
+    }
+
+    /** A text after hours away: the slots change quickly again, so iOS gets several chances. */
+    @Test fun newsStartsTheQuickChangesAgain() {
+        val p = WakeBeaconPlan()
+        val late = 3 * 3_600_000L
+        for (t in 0L..late step 5_000) p.tick(true, t)
+        p.urgent(late + 6_000)
+        var changes = 0
+        for (t in late + 10_000..late + 6_000 + 3 * WakeBeaconPlan.SLOT_MS step 1_000) if (p.tick(true, t)) changes++
+        assertEquals(3, changes)
     }
 
     @Test fun longAwayChangesSlotsRarely() {

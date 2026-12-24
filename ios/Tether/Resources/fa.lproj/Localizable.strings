@@ -510,3 +510,16 @@
 "Without the Android phone only the photo can be changed." = "بدون گوشی اندروید فقط عکس را می‌شود عوض کرد.";
 "OK" = "باشه";
 "Back" = "بازگشت";
+"Turn on Face ID for this app" = "روشن کردن Face ID برای این برنامه";
+"Turn off Face ID for this app" = "خاموش کردن Face ID برای این برنامه";
+"Unlock your calls and messages" = "باز کردن تماس‌ها و پیام‌ها";
+"Set a passcode on this iPhone first." = "اول روی این آیفون رمز بگذارید.";
+"Unlock" = "باز کردن قفل";
+"Require Face ID" = "قفل با Face ID";
+"Opening the app asks for Face ID or the passcode. Calls still ring and are answered without it." = "باز کردن برنامه Face ID یا رمز آیفون را می‌خواهد. تماس‌ها بدون آن هم زنگ می‌خورند و جواب داده می‌شوند.";
+"Get calls and texts when the app is closed?" = "وقتی برنامه بسته است هم تماس و پیامک بیاید؟";
+"Turn On" = "روشن کن";
+"Not Now" = "فعلاً نه";
+"When you swipe the app away, iOS stops it, and nothing arrives until you open it. With this on, iOS starts it again when your Android phone is near. Choose Always for Location; your location is never read or sent." = "وقتی برنامه را می‌بندید، iOS متوقفش می‌کند و تا بازش نکنید چیزی نمی‌رسد. با روشن کردن این گزینه، iOS وقتی گوشی اندروید نزدیک است دوباره راهش می‌اندازد. برای موقعیت «همیشه» را انتخاب کنید؛ موقعیت شما هیچ‌وقت خوانده یا فرستاده نمی‌شود.";
+"Notifications can be late" = "ممکن است اعلان‌ها دیر برسند";
+"“Work when the app is closed” needs Location set to Always with Precise Location, and Background App Refresh on." = "«کار کردن وقتی برنامه بسته است» به موقعیت «همیشه» با موقعیت دقیق، و روشن بودن Background App Refresh نیاز دارد.";

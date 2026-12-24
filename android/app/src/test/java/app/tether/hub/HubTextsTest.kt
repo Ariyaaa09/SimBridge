@@ -3,6 +3,7 @@ package app.tether.hub
 import android.telephony.SmsManager
 import app.tether.core.T
 import app.tether.link.Hub
+import app.tether.link.LinkLog
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
@@ -147,6 +148,41 @@ class HubTextsTest {
         // Polled again: nothing twice.
         c.clear(); app.hub.pollSms()
         assertTrue(c.none(T.SMS_NEW))
+    }
+
+    /** SimBridge: until 2.3 a text that came while the iPhone had no session waited until its app was opened. */
+    @Test fun aTextWithoutASessionCallsTheIphone() {
+        val c = FakeClient(app).connect(name = "Test iPhone")
+        c.close()
+        waitFor { app.hub.conns.isEmpty().takeIf { it } }
+        app.hub.pollSms()
+        fun calls(why: String) = LinkLog.tail(600).lines().count { "calling it ($why)" in it }
+        val before = calls("a new text")
+        Phone.sms("+10000000001", "own text", type = 2); app.hub.pollSms()
+        assertEquals("a text sent from this phone", before, calls("a new text"))
+        Phone.sms("+10000000001", "hello"); app.hub.pollSms()
+        assertEquals(before + 1, calls("a new text"))
+        assertTrue("the phone stays awake for it", org.robolectric.shadows.ShadowPowerManager.getLatestWakeLock().isHeld)
+        val d = FakeClient(app).connect()
+        val linked = calls("a new text")
+        Phone.sms("+10000000001", "again"); app.hub.pollSms()
+        d.await(T.SMS_NEW)
+        assertEquals("with a session it is just sent", linked, calls("a new text"))
+    }
+
+    @Test fun aMissedCallWithoutASessionCallsTheIphone() {
+        val look = Hub::class.java.getDeclaredMethod("pushRecentCalls").apply { isAccessible = true }
+        FakeClient(app).connect(name = "Test iPhone").close()
+        waitFor { app.hub.conns.isEmpty().takeIf { it } }
+        look.invoke(app.hub)
+        fun calls() = LinkLog.tail(600).lines().count { "calling it (a missed call)" in it }
+        val before = calls()
+        Phone.call("+10000000002"); look.invoke(app.hub)
+        assertEquals("an answered call", before, calls())
+        Phone.call("+10000000002", android.provider.CallLog.Calls.MISSED_TYPE); look.invoke(app.hub)
+        assertEquals(before + 1, calls())
+        look.invoke(app.hub)
+        assertEquals("once", before + 1, calls())
     }
 
     @Test fun theDebugDryRunSendsNothingAndKeepsNothing() {

@@ -53,6 +53,26 @@ object LinkPolicy {
     /** With no session, a paired iPhone is woken this often (see Hub.wakeWithoutSession). */
     fun wakeUnlinked(sinceLastMs: Long) = sinceLastMs >= WAKE_UNLINKED_MS
     const val WAKE_UNLINKED_MS = 3 * 60_000L
+
+    /**
+     * SimBridge: something the iPhone should hear about (a call, a text, a missed call) or its session just ended, and
+     * it has none: when to wake it over a connection iOS still keeps and to bring a fresh link up, in ms from then. The
+     * phone stays awake for [REACH_HOLD_MS] of it, so the wake beacon changes its slots meanwhile.
+     */
+    val REACH_AT_MS = longArrayOf(500, 5_000, 12_000, 25_000, 45_000, 75_000, 110_000, 150_000)
+    const val REACH_HOLD_MS = 160_000L
+
+    /** The next look at the link by alarm: soon while the iPhone is away, rarely after two hours of it or while linked. */
+    fun alarmMs(awayMs: Long?): Long = if (awayMs != null && awayMs < 2 * 3600_000L) 10 * 60_000L else 30 * 60_000L
+
+    /**
+     * A wake was sent for something the iPhone must hear about now, and a woken iPhone app always answers (WakeCheck in
+     * the iPhone app). Silence after [againMs]: wake it once more; after [endMs]: the session is dead without this phone
+     * knowing (iOS closed the app), so it is ended and the iPhone is called for a new one.
+     */
+    class Answer(val againMs: Long, val endMs: Long)
+    val ANSWER_CALL = Answer(3_000, 10_000)
+    val ANSWER_NEWS = Answer(8_000, 30_000)
 }
 
 /**

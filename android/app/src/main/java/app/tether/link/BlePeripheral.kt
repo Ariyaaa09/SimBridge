@@ -292,8 +292,9 @@ class BlePeripheral(private val ctx: Context, wakeUuid: () -> UUID, private val 
     fun wake(address: String): String {
         val s = server ?: return "no GATT server"
         val c = wakeChar ?: return "no wake characteristic"
-        if (address !in wakeSubscribers) return "not subscribed in this run"
-        val d = devices[address] ?: return "no GATT connection"
+        // Subscribed before this app restarted (iOS keeps that, this side forgets it), or the channel and the GATT
+        // connection show different addresses: wake whatever is connected rather than nobody.
+        val d = devices[address]?.takeIf { address in wakeSubscribers } ?: return wakeUnlinked()
         return runCatching { notifyWake(s, d, c) }.getOrElse { "failed: ${it.javaClass.simpleName}" }
     }
 
@@ -479,6 +480,7 @@ class BlePeripheral(private val ctx: Context, wakeUuid: () -> UUID, private val 
             Log.i(TAG, "gatt ${device.address} state=$newState status=$status bond=${device.bondState}")
             if (newState == android.bluetooth.BluetoothProfile.STATE_CONNECTED) {
                 devices[device.address] = device
+                Awake.hold(ctx, 15_000)   // the iPhone sets a session up now; this phone may be asleep
                 // 2M PHY roughly halves air time per packet (lower latency, more headroom for audio).
                 runCatching { server?.setPreferredPhy(device, BluetoothDevice.PHY_LE_2M_MASK, BluetoothDevice.PHY_LE_2M_MASK, BluetoothDevice.PHY_OPTION_NO_PREFERRED) }
                 runCatching { server?.readPhy(device) }

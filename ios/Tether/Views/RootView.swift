@@ -107,6 +107,8 @@ struct RootView: View {
             UssdSheet().environment(\.appModel, AppModel.shared)
         }
         .modifier(CallSimQuestion())
+        .modifier(WakeQuestion())
+        .onChangeCompat(of: showCall) { _ in AppLock.shared.update() }
         .tint(Color("AccentColor"))
         .task {
             if !model.isPaired { router.tab = .link }

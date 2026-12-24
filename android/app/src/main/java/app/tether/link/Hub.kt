@@ -224,6 +224,7 @@ class Hub(private val app: TetherApp) : ConnectionListener {
         app.sms.observe { s -> pushNewSms(s) }
         // Start from the newest row now, so the first call logged after a restart is pushed live too.
         bg { if (lastCallId < 0) lastCallId = app.callLog.since(0, 1).lastOrNull()?.id ?: 0 }
+        bg { reachForMissedCalls() }   // from here on
         app.callLog.observe { bg { pushRecentCalls() } }
         // Read on the Android phone itself (or by its SMS app): the iPhone follows, at most every 2 s.
         app.sms.changeListener = {
@@ -288,8 +289,11 @@ class Hub(private val app: TetherApp) : ConnectionListener {
     fun broadcast(m: Message) = targets().forEach { it.send(m) }
 
     fun onTransport(t: Transport) {
+        if (!t.dry) { Awake.hold(app, 20_000); lastSetupAt = SystemClock.elapsedRealtime() }
         Connection(t, app.keys, this).start()
     }
+    /** When a client last opened a channel: a session is probably being set up on its connection. */
+    @Volatile private var lastSetupAt = 0L
 
     override fun onEstablished(c: Connection, newlyPaired: Boolean) {
         if (!admits(c)) { c.close("link reserved by a test"); return }
@@ -306,6 +310,7 @@ class Hub(private val app: TetherApp) : ConnectionListener {
             old.close("replaced")
         }
         lastClientSeen = SystemClock.elapsedRealtime()
+        if (!iphoneAway()) { reachRun.incrementAndGet(); awaySince = 0L; Awake.settle(app, 20_000); Awake.hold(app, 20_000) }   // the first sync still runs
         LinkService.running?.peripheral?.setLinked(true)
         LinkLog.add("link up (${c.name}, ${c.transport.label}) from ${LinkLog.short(c.transport.address)}")
         refresh()
@@ -352,15 +357,70 @@ class Hub(private val app: TetherApp) : ConnectionListener {
                 // connection): close the connection iOS keeps open, so a fresh link can come up for the next connect.
                 if (c.transport.label == "l2cap") {
                     val addr = c.transport.address
-                    work.schedule({
-                        if (conns.none { it.transport.address == addr }) LinkService.running?.peripheral?.closeLeConnection(addr)
-                    }, 3, TimeUnit.SECONDS)
+                    work.schedule({ closeIdleLe(addr) }, 3, TimeUnit.SECONDS)
                 }
             }
             if (!app.keys.isPaired) { LinkService.running?.peripheral?.dropKeepers(); app.prefs.edit().remove("central_bt_address").apply() }
             audioCtl.execute { audio.reconcile() }
+            if (!c.transport.dry && iphoneAway()) reach("the session ended", news = false)
         }
         refresh()
+    }
+
+    /** No session came on this LE connection: close it, unless one is being set up on it right now. */
+    private fun closeIdleLe(address: String) {
+        if (conns.any { it.transport.address == address }) return
+        if (SystemClock.elapsedRealtime() - lastSetupAt < 4_000) { work.schedule({ closeIdleLe(address) }, 4, TimeUnit.SECONDS); return }
+        LinkService.running?.peripheral?.closeLeConnection(address)
+    }
+
+    // ------------------------------------------------------------------ calling the iPhone (SimBridge)
+
+    private val reachRun = java.util.concurrent.atomic.AtomicInteger()
+    /** Since when the iPhone has no session (0: it has one). */
+    @Volatile private var awaySince = 0L
+
+    /**
+     * The iPhone has no session and should have one now: its session just ended, or there is [news] for it (a call, a
+     * text, a missed call), which until 2.3 waited for the iPhone to come by itself. This phone stays awake meanwhile
+     * (Awake); a connection iOS still keeps gets wake notifications, a pulse brings a fresh one up, and the wake beacon
+     * starts a closed iPhone app.
+     */
+    private fun reach(why: String, news: Boolean = true) {
+        if (!iphoneAway()) return
+        if (awaySince == 0L) awaySince = SystemClock.elapsedRealtime()
+        Awake.hold(app, LinkPolicy.REACH_HOLD_MS)
+        LinkLog.add("no session with the iPhone: calling it ($why)")
+        if (news) runCatching { LinkService.running?.peripheral?.wakeBeaconNow() }
+        val run = reachRun.incrementAndGet()
+        for (at in LinkPolicy.REACH_AT_MS) work.schedule({
+            if (run == reachRun.get() && iphoneAway()) runCatching {
+                val note = LinkService.running?.peripheral?.wakeUnlinked()
+                if (at == LinkPolicy.REACH_AT_MS[0] && note != null) LinkLog.add("calling the iPhone: $note")
+                lePulse()
+            }
+        }, at, TimeUnit.MILLISECONDS)
+        LinkAlarm.set(app, LinkPolicy.alarmMs(SystemClock.elapsedRealtime() - awaySince))
+    }
+
+    /** [LinkAlarm]: every 10 to 30 minutes, also while this phone sleeps. */
+    fun alarm() {
+        val away = iphoneAway()
+        if (away) reach("still away") else bg { watchdog() }
+        LinkAlarm.set(app, LinkPolicy.alarmMs(if (away) SystemClock.elapsedRealtime() - awaySince else null))
+    }
+
+    /**
+     * A wake went out to [c] for [what]. The iPhone app answers every wake at once; silence means iOS closed it and
+     * this phone was not told. Then the session is ended, which calls the iPhone for a new one, and that one's first
+     * sync brings the news.
+     */
+    private fun expectAnswer(c: Connection, what: String, limits: LinkPolicy.Answer) {
+        if (c.kind != "iphone" || c.transport.dry || c.transport.label == "memory") return
+        val at = SystemClock.elapsedRealtime()
+        Awake.hold(app, limits.endMs + 5_000)
+        work.schedule({ if (c.isUp && c.lastRx < at) LinkLog.add("no answer to the wake for $what: again, ${wake(c)}") }, limits.againMs, TimeUnit.MILLISECONDS)
+        work.schedule({ if (c.isUp && c.lastRx < at) c.close("no answer to a wake for $what") }, limits.endMs, TimeUnit.MILLISECONDS)
     }
 
     override fun onAudio(c: Connection, payload: ByteArray) { if (c === audio.target) audio.onUplink(payload) }
@@ -623,22 +683,38 @@ class Hub(private val app: TetherApp) : ConnectionListener {
     }
 
     private var lastCallId = -1L
+    /** The newest call-log row [reachForMissedCalls] has looked at. */
+    private var lastMissedLook = -1L
+
+    /** SimBridge: a call was missed while the iPhone has no session: it is called, and its sync brings the call. */
+    private fun reachForMissedCalls() {
+        val rows = app.callLog.since(maxOf(lastMissedLook, 0), if (lastMissedLook < 0) 1 else 20)
+        val first = lastMissedLook < 0
+        lastMissedLook = maxOf(lastMissedLook, rows.maxOfOrNull { it.id } ?: 0)
+        val fresh = System.currentTimeMillis() - 10 * 60_000L
+        if (!first && rows.any { it.type == 3 && it.date > fresh && !app.lists.isBlocked(it.num) }) reach("a missed call")
+    }
 
     private fun pushRecentCalls() {
+        reachForMissedCalls()
         if (targets().isEmpty()) return
         if (lastCallId < 0) lastCallId = app.callLog.since(0, 1).lastOrNull()?.id ?: 0
         val news = app.callLog.since(lastCallId, 50)
         if (news.isEmpty()) return
         lastCallId = news.maxOf { it.id }
         broadcast(Message(T.CALLS_BATCH, JSONObject().put("items", JSONArray(news.map { it.json() })).put("more", false)))
+        if (news.any { it.type == 3 }) targets().forEach { wake(it); expectAnswer(it, "a missed call", LinkPolicy.ANSWER_NEWS) }
     }
 
     /** SimBridge: one path for every new text, so the iPhone is always woken (it was not when SmsReceiver found it first). */
     private fun pushNewSms(s: app.tether.core.Sms) {
         if (!forwardable(s)) return
+        val rings = s.box == 1 && !app.lists.isMuted(s.thread)
+        if (rings) { Awake.hold(app, 15_000); reach("a new text") }
         targets(real = !TestGuards.isTestNumber(s.addr)).forEach {
             it.send(Message(T.SMS_NEW, JSONObject().put("item", s.json())))
             if (!app.lists.isMuted(s.thread)) wake(it)
+            if (rings) expectAnswer(it, "a text", LinkPolicy.ANSWER_NEWS)
         }
     }
 
@@ -1024,12 +1100,13 @@ class Hub(private val app: TetherApp) : ConnectionListener {
         if (info.state == "ended") { if (endedSent.put(info.cid, SystemClock.elapsedRealtime()) != null) return }
         endedSent.entries.removeIf { SystemClock.elapsedRealtime() - it.value > 60_000 }
         val to = callTargets(info.cid)
-        if (info.state == "ringing") runCatching { if (iphoneAway()) LinkService.running?.peripheral?.wakeBeaconNow() }
+        if (info.state == "ringing") { Awake.hold(app, 30_000); if (!CallRegistry.isTestCall(app, info.cid)) reach("a call rings") }
         Log.i(TAG, "call ${info.cid} ${info.state} → ${to.size} client(s)")
         for (c in to) {
             c.sendUrgent(Message(T.CALL_STATE, callJson(info, c)), pauseBulkAfter = info.state != "ended")
             // Every call change wakes a suspended iPhone app (answered on the Android phone or elsewhere: stop ringing now).
             wake(c)
+            if (info.state == "ringing") expectAnswer(c, "a call", LinkPolicy.ANSWER_CALL)
         }
         // Fast link from the first ring / dial, not from audio start: the switch to a 15 ms interval takes ~1.7 s, and
         // starting the call on the idle interval (45 ms, latency 5) made its first seconds bursty (gaps up to 77 ms

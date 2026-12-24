@@ -464,3 +464,16 @@
 "Without the Android phone only the photo can be changed." = "Without the Android phone only the photo can be changed.";
 "OK" = "OK";
 "Back" = "Back";
+"Turn on Face ID for this app" = "Turn on Face ID for this app";
+"Turn off Face ID for this app" = "Turn off Face ID for this app";
+"Unlock your calls and messages" = "Unlock your calls and messages";
+"Set a passcode on this iPhone first." = "Set a passcode on this iPhone first.";
+"Unlock" = "Unlock";
+"Require Face ID" = "Require Face ID";
+"Opening the app asks for Face ID or the passcode. Calls still ring and are answered without it." = "Opening the app asks for Face ID or the passcode. Calls still ring and are answered without it.";
+"Get calls and texts when the app is closed?" = "Get calls and texts when the app is closed?";
+"Turn On" = "Turn On";
+"Not Now" = "Not Now";
+"When you swipe the app away, iOS stops it, and nothing arrives until you open it. With this on, iOS starts it again when your Android phone is near. Choose Always for Location; your location is never read or sent." = "When you swipe the app away, iOS stops it, and nothing arrives until you open it. With this on, iOS starts it again when your Android phone is near. Choose Always for Location; your location is never read or sent.";
+"Notifications can be late" = "Notifications can be late";
+"“Work when the app is closed” needs Location set to Always with Precise Location, and Background App Refresh on." = "“Work when the app is closed” needs Location set to Always with Precise Location, and Background App Refresh on.";

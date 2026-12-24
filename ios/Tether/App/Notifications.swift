@@ -91,10 +91,10 @@ final class Notifications: NSObject, UNUserNotificationCenterDelegate {
     }
 
     /// "Missed Call" from a name or number, with the SIM (two SIMs only), as Phone shows it.
-    func showMissedCall(_ c: CallEntry, from name: String, sim: String?) {
+    func showMissedCall(_ c: CallEntry, from name: String, sim: String?, at time: String? = nil) {
         let content = UNMutableNotificationContent()
         content.title = String(localized: "Missed Call")
-        content.body = [name, sim].compactMap { $0 }.joined(separator: " · ")
+        content.body = [name, sim, time].compactMap { $0 }.joined(separator: " · ")
         content.sound = .default
         content.threadIdentifier = "missed-calls"
         center.add(UNNotificationRequest(identifier: "missed-\(c.id)", content: content, trigger: nil))

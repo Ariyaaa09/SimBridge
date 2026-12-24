@@ -45,6 +45,9 @@ public final class TetherLink: NSObject {
     /// SimBridge: the connection's signal strength (RSSI, dBm), read every 4 s while a session is up (on `queue`).
     public var onSignal: ((Int) -> Void)?
     private var signalTimer: DispatchSourceTimer?
+    /// SimBridge: Bluetooth gave the app something to do, perhaps by waking it in the background, where iOS lets it run
+    /// about 10 s: the app asks for the time a new session and its first sync need (on `queue`).
+    public var onActivity: (() -> Void)?
 
     private let store: IdentityStore
     private var central: CBCentralManager!
@@ -585,6 +588,7 @@ public final class TetherLink: NSObject {
      * that the channel closed (2026-11-25: 21 minutes without a session until the app was opened).
      */
     private func wokenByPhone() {
+        onActivity?()
         let now = Date()
         switch WakeCheck.onWake(hasSession: session != nil, settingUp: settingUp) {
         case .answer:
@@ -652,6 +656,7 @@ extension TetherLink: CBCentralManagerDelegate {
     public func centralManager(_ central: CBCentralManager, willRestoreState dict: [String: Any]) {
         if let ps = dict[CBCentralManagerRestoredStatePeripheralsKey] as? [CBPeripheral], let p = ps.first {
             log("restored peripheral \(p.identifier) state \(p.state.rawValue)")
+            onActivity?()
             peripheral = p
             p.delegate = self
             connectedThisAttempt = p.state == .connected
@@ -668,6 +673,7 @@ extension TetherLink: CBCentralManagerDelegate {
             if cur.state == .connecting { central.cancelPeripheralConnection(cur) }
         }
         log("discovered \(p.identifier) rssi \(RSSI)")
+        onActivity?()
         central.stopScan()
         connect(p)
     }
@@ -678,6 +684,7 @@ extension TetherLink: CBCentralManagerDelegate {
         central.stopScan()   // SimBridge: the scan started with the reconnect is not needed any more
         l2capOpenFailed = false; upgradeTries = 0
         log("connected \(p.identifier)")
+        onActivity?()
         cancelledByUs = nil
         state = .connecting
         if settingUp { return }
@@ -706,6 +713,7 @@ extension TetherLink: CBCentralManagerDelegate {
         if error == nil && !connectedThisAttempt { log("pending connect cancelled"); return }
         guard p == peripheral || peripheral == nil else { return }
         log("disconnected: \(Self.describe(error))")
+        onActivity?()
         disconnect(reason: "peripheral disconnected")
         state = isPaired ? .searching : .unpaired
         reconnectSoon()

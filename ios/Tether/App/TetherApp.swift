@@ -154,7 +154,13 @@ struct TetherApp: App {
             .environment(\.font, .v(.body))
             .environment(\.locale, l.locale)
             .directionIfSwitched(l.direction)
-            .onAppear { AppTheme.apply(); UpdateCheck.shared.checkIfDue() }
+            .onAppear {
+                AppTheme.apply(); UpdateCheck.shared.checkIfDue()
+                AppLock.shared.update()
+                #if DEBUG
+                if ProcessInfo.processInfo.arguments.contains("-TetherDemoLock") { AppLock.shared.demo() }
+                #endif
+            }
             .onChangeCompat(of: theme) { _ in AppTheme.apply() }
             .environment(\.appModel, AppModel.shared)
             .environment(\.router, Router.shared)
@@ -163,6 +169,7 @@ struct TetherApp: App {
             .onContinueUserActivity("INStartAudioCallIntent") { Router.shared.continueActivity($0) }
             .onChangeCompat(of: phase) { p in
                 AppModel.shared.appActive = p == .active
+                AppLock.shared.phase(p)
                 if p == .active {
                     let m = AppModel.shared
                     m.calls.checkCallKit()

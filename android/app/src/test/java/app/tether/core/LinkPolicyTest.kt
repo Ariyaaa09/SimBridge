@@ -226,4 +226,14 @@ class LinkPolicyTest {
         assertFalse(p.due(nowMs = 40_000).send)
         assertTrue(p.want(high = true, nowMs = 41_000).send)
     }
+
+    /** SimBridge: the phone is awake for every step of calling the iPhone, and looks again sooner while it is away. */
+    @Test fun callingTheIphone() {
+        assertTrue(LinkPolicy.REACH_AT_MS.last() < LinkPolicy.REACH_HOLD_MS)
+        assertTrue(LinkPolicy.REACH_AT_MS.first() < 1_000)
+        assertEquals(10 * 60_000L, LinkPolicy.alarmMs(0))
+        assertEquals(30 * 60_000L, LinkPolicy.alarmMs(3 * 3600_000L))
+        assertEquals(30 * 60_000L, LinkPolicy.alarmMs(null))
+        for (a in listOf(LinkPolicy.ANSWER_CALL, LinkPolicy.ANSWER_NEWS)) assertTrue(a.againMs < a.endMs)
+    }
 }

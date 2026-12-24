@@ -19,11 +19,18 @@ object WakeBeacon {
     const val SLOTS = 4
     /** Signal strength at 1 m that the frame states (−59 dBm, the usual value); only distance estimates use it. */
     private const val POWER_AT_1M: Byte = -59
-    private const val LABEL = "SimBridge wake beacon 1"
+    private const val LABEL = "SimBridge wake beacon 2"
 
-    /** One UUID per Android phone, from its public key, so a beacon wakes only the iPhones paired with this phone. */
-    fun uuid(peripheralKey: ByteArray): UUID {
-        val h = ByteBuffer.wrap(MessageDigest.getInstance("SHA-256").digest(LABEL.toByteArray() + peripheralKey))
+    /** Which week it is (since 1970, UTC): the beacon has another UUID every week, so nobody can follow the phone by it. */
+    fun week(epochMs: Long): Long = Math.floorDiv(epochMs, 7 * 86_400_000L)
+
+    /**
+     * One UUID per Android phone and week, from the phone's public key, so a beacon wakes only the iPhones paired with
+     * this phone. The iPhone watches this week's and next week's.
+     */
+    fun uuid(peripheralKey: ByteArray, week: Long): UUID {
+        val w = ByteBuffer.allocate(8).putLong(week).array()
+        val h = ByteBuffer.wrap(MessageDigest.getInstance("SHA-256").digest(LABEL.toByteArray() + peripheralKey + w))
         return UUID(h.long, h.long)
     }
 
@@ -55,10 +62,10 @@ class WakeBeaconPlan {
         return if (now - slotSince >= hold) { move(now); true } else false
     }
 
-    /** A call rings and the iPhone has no session: a fresh slot at once, so iOS sees an entry now. */
+    /** News for the iPhone (a call, a text) and it has no session: a fresh slot at once, so iOS sees an entry now. */
     @Synchronized fun urgent(now: Long): Boolean {
+        awaySince = now - START_AFTER_MS   // and the quick changes again, however long it has been away
         if (slot != null && now - slotSince < URGENT_GAP_MS) return false
-        if (awaySince < 0) awaySince = now
         move(now)
         return true
     }

@@ -5,3 +5,4 @@
 "NSContactsUsageDescription" = "Contacts you choose on this iPhone are copied to your Android phone, and with “Copy contacts to this iPhone” on, the Android phone’s contacts are copied into a SimBridge group here.";
 "NSLocationWhenInUseUsageDescription" = "iOS starts this app again after you close it only when your Android phone is near. Your location is never read or sent.";
 "NSLocationAlwaysAndWhenInUseUsageDescription" = "With Always, iOS can start this app again after you close it, when your Android phone is near. Your location is never read or sent.";
+"NSFaceIDUsageDescription" = "If you turn the app lock on, opening the app asks for Face ID.";

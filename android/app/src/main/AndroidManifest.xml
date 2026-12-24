@@ -180,6 +180,7 @@
             </intent-filter>
         </receiver>
         <receiver android:name=".data.ScheduledSmsReceiver" android:exported="false" />
+        <receiver android:name=".link.LinkAlarm" android:exported="false" />
         <receiver android:name=".adb.AdbPairingReceiver" android:exported="false" />
         <!-- Pairing with Wireless debugging, started from the notification's code field (a few seconds to a minute). -->
         <service

@@ -150,39 +150,34 @@ class HubTextsTest {
         assertTrue(c.none(T.SMS_NEW))
     }
 
+    /** The reasons the hub gave for calling the iPhone while [act] ran. */
+    private fun calledFor(act: () -> Unit): List<String> {
+        val mark = "mark ${System.nanoTime()}"
+        LinkLog.add(mark)
+        act()
+        return LinkLog.tail(600).substringAfter(mark).lines().filter { "calling it (" in it }.map { it.substringAfter("calling it (").removeSuffix(")") }
+    }
+
     /** SimBridge: until 2.3 a text that came while the iPhone had no session waited until its app was opened. */
     @Test fun aTextWithoutASessionCallsTheIphone() {
-        val c = FakeClient(app).connect(name = "Test iPhone")
-        c.close()
+        FakeClient(app).connect(name = "Test iPhone").close()
         waitFor { app.hub.conns.isEmpty().takeIf { it } }
-        app.hub.pollSms()
-        fun calls(why: String) = LinkLog.tail(600).lines().count { "calling it ($why)" in it }
-        val before = calls("a new text")
-        Phone.sms("+10000000001", "own text", type = 2); app.hub.pollSms()
-        assertEquals("a text sent from this phone", before, calls("a new text"))
-        Phone.sms("+10000000001", "hello"); app.hub.pollSms()
-        assertEquals(before + 1, calls("a new text"))
+        Phone.sms("+10000000001", "before"); app.hub.pollSms()
+        assertEquals("a text sent from this phone", emptyList<String>(), calledFor { Phone.sms("+10000000001", "own text", type = 2); app.hub.pollSms() })
+        assertEquals(listOf("a new text"), calledFor { Phone.sms("+10000000001", "hello"); app.hub.pollSms() })
         assertTrue("the phone stays awake for it", org.robolectric.shadows.ShadowPowerManager.getLatestWakeLock().isHeld)
         val d = FakeClient(app).connect()
-        val linked = calls("a new text")
-        Phone.sms("+10000000001", "again"); app.hub.pollSms()
-        d.await(T.SMS_NEW)
-        assertEquals("with a session it is just sent", linked, calls("a new text"))
+        assertEquals("with a session it is just sent", emptyList<String>(), calledFor { Phone.sms("+10000000001", "again"); app.hub.pollSms(); d.await(T.SMS_NEW) })
     }
 
     @Test fun aMissedCallWithoutASessionCallsTheIphone() {
-        val look = Hub::class.java.getDeclaredMethod("pushRecentCalls").apply { isAccessible = true }
+        val push = Hub::class.java.getDeclaredMethod("pushRecentCalls").apply { isAccessible = true }
         FakeClient(app).connect(name = "Test iPhone").close()
         waitFor { app.hub.conns.isEmpty().takeIf { it } }
-        look.invoke(app.hub)
-        fun calls() = LinkLog.tail(600).lines().count { "calling it (a missed call)" in it }
-        val before = calls()
-        Phone.call("+10000000002"); look.invoke(app.hub)
-        assertEquals("an answered call", before, calls())
-        Phone.call("+10000000002", android.provider.CallLog.Calls.MISSED_TYPE); look.invoke(app.hub)
-        assertEquals(before + 1, calls())
-        look.invoke(app.hub)
-        assertEquals("once", before + 1, calls())
+        Phone.call("+10000000002"); push.invoke(app.hub)
+        assertEquals("an answered call", emptyList<String>(), calledFor { Phone.call("+10000000002"); push.invoke(app.hub) })
+        assertEquals(listOf("a missed call"), calledFor { Phone.call("+10000000002", android.provider.CallLog.Calls.MISSED_TYPE); push.invoke(app.hub) })
+        assertEquals("once", emptyList<String>(), calledFor { push.invoke(app.hub) })
     }
 
     @Test fun theDebugDryRunSendsNothingAndKeepsNothing() {

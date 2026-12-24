@@ -58,6 +58,7 @@ android {
     }
     testOptions {
         unitTests.isReturnDefaultValues = true
+        unitTests.all { it.testLogging.exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
         unitTests.isIncludeAndroidResources = true   // the screen tests (Robolectric) read the app's resources
     }
     lint {

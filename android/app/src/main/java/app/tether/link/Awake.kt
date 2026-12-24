@@ -19,6 +19,7 @@ import app.tether.TetherApp
 object Awake {
     private var lock: PowerManager.WakeLock? = null
     private var until = 0L
+    val held: Boolean @Synchronized get() = lock?.isHeld == true
 
     /** Awake for at least [ms] from now. */
     @Synchronized fun hold(ctx: Context, ms: Long) {

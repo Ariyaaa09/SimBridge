@@ -2,6 +2,7 @@ package app.tether.hub
 
 import android.telephony.SmsManager
 import app.tether.core.T
+import app.tether.link.Awake
 import app.tether.link.Hub
 import app.tether.link.LinkLog
 import org.json.JSONArray
@@ -165,7 +166,7 @@ class HubTextsTest {
         Phone.sms("+10000000001", "before"); app.hub.pollSms()
         assertEquals("a text sent from this phone", emptyList<String>(), calledFor { Phone.sms("+10000000001", "own text", type = 2); app.hub.pollSms() })
         assertEquals(listOf("a new text"), calledFor { Phone.sms("+10000000001", "hello"); app.hub.pollSms() })
-        assertTrue("the phone stays awake for it", org.robolectric.shadows.ShadowPowerManager.getLatestWakeLock().isHeld)
+        assertTrue("the phone stays awake for it", Awake.held)
         val d = FakeClient(app, transportLabel = "l2cap").connect(name = "Test iPhone")
         assertEquals("with a session it is just sent", emptyList<String>(), calledFor { Phone.sms("+10000000001", "again"); app.hub.pollSms(); d.await(T.SMS_NEW) })
     }

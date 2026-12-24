@@ -160,19 +160,19 @@ class HubTextsTest {
 
     /** SimBridge: until 2.3 a text that came while the iPhone had no session waited until its app was opened. */
     @Test fun aTextWithoutASessionCallsTheIphone() {
-        FakeClient(app).connect(name = "Test iPhone").close()
+        FakeClient(app, transportLabel = "l2cap").connect(name = "Test iPhone").close()   // "memory" links do not pair
         waitFor { app.hub.conns.isEmpty().takeIf { it } }
         Phone.sms("+10000000001", "before"); app.hub.pollSms()
         assertEquals("a text sent from this phone", emptyList<String>(), calledFor { Phone.sms("+10000000001", "own text", type = 2); app.hub.pollSms() })
         assertEquals(listOf("a new text"), calledFor { Phone.sms("+10000000001", "hello"); app.hub.pollSms() })
         assertTrue("the phone stays awake for it", org.robolectric.shadows.ShadowPowerManager.getLatestWakeLock().isHeld)
-        val d = FakeClient(app).connect()
+        val d = FakeClient(app, transportLabel = "l2cap").connect(name = "Test iPhone")
         assertEquals("with a session it is just sent", emptyList<String>(), calledFor { Phone.sms("+10000000001", "again"); app.hub.pollSms(); d.await(T.SMS_NEW) })
     }
 
     @Test fun aMissedCallWithoutASessionCallsTheIphone() {
         val push = Hub::class.java.getDeclaredMethod("pushRecentCalls").apply { isAccessible = true }
-        FakeClient(app).connect(name = "Test iPhone").close()
+        FakeClient(app, transportLabel = "l2cap").connect(name = "Test iPhone").close()   // "memory" links do not pair
         waitFor { app.hub.conns.isEmpty().takeIf { it } }
         Phone.call("+10000000002"); push.invoke(app.hub)
         assertEquals("an answered call", emptyList<String>(), calledFor { Phone.call("+10000000002"); push.invoke(app.hub) })

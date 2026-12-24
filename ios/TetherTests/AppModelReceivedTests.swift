@@ -57,7 +57,7 @@ final class AppModelReceivedTests: XCTestCase {
     /// SimBridge: Android gives a deleted newest text's id to the next text. That one is unread news, not the old row.
     func testAReusedIdIsANewText() {
         feed(m, wire(MsgType.smsNew, SmsNewW(item: sms(7, thread: 1, date: 1000))))
-        m.data.readUpTo[1] = 7
+        feed(m, wire(MsgType.smsRead, SmsRead(thread: 1, upTo: 7)))
         XCTAssertEqual(m.unreadTotal, 0)
         var next = sms(7, thread: 1, date: 2000); next.body = "another text"
         feed(m, wire(MsgType.smsNew, SmsNewW(item: next)))

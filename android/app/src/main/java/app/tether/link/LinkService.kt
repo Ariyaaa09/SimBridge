@@ -21,6 +21,7 @@ import android.util.Log
 import app.tether.R
 import app.tether.TetherApp
 import app.tether.adb.Adb
+import app.tether.core.LinkPolicy
 import app.tether.core.WakeBeacon
 import app.tether.telecom.TestConnectionService
 import app.tether.ui.MainActivity
@@ -45,7 +46,7 @@ class LinkService : Service() {
         registerReceiver(btReceiver, IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED))
         LinkLog.init(this)
         LinkLog.add("service started")
-        LinkAlarm.set(this, app.tether.core.LinkPolicy.alarmMs(0))
+        LinkAlarm.set(this, LinkPolicy.alarmMs(0))
         registerReceiver(aclReceiver, IntentFilter().apply {
             addAction(android.bluetooth.BluetoothDevice.ACTION_ACL_CONNECTED)
             addAction(android.bluetooth.BluetoothDevice.ACTION_ACL_DISCONNECTED)

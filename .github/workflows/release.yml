@@ -76,26 +76,28 @@ jobs:
           distribution: temurin
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v6
-      - name: Release key from the repository secrets
+      # The key is in the repository, encrypted (PKCS #12, AES-256); its password is the one repository secret.
+      - name: Release key
         id: key
         env:
-          KEYSTORE_BASE64: ${{ secrets.TETHER_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.TETHER_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.TETHER_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.TETHER_KEY_PASSWORD }}
         run: |
-          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
-            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          store="$GITHUB_WORKSPACE/android/signing/simbridge.p12"
+          if [ -n "$KEYSTORE_PASSWORD" ]; then
+            # A mistyped password must stop the release, not sign with another key.
+            KEYSTORE_PASSWORD="$(printf %s "$KEYSTORE_PASSWORD" | tr -d '[:space:]')"
+            export KEYSTORE_PASSWORD
+            keytool -list -keystore "$store" -storepass:env KEYSTORE_PASSWORD -alias simbridge
             {
-              echo "tether.signing.storeFile=$RUNNER_TEMP/release.jks"
+              echo "tether.signing.storeFile=$store"
               echo "tether.signing.storePassword=$KEYSTORE_PASSWORD"
-              echo "tether.signing.keyAlias=$KEY_ALIAS"
-              echo "tether.signing.keyPassword=$KEY_PASSWORD"
+              echo "tether.signing.keyAlias=simbridge"
+              echo "tether.signing.keyPassword=$KEYSTORE_PASSWORD"
             } >> android/local.properties
             echo "suffix=" >> "$GITHUB_OUTPUT"
           else
-            echo "::warning::no release key in the repository secrets: the APKs are signed with a throw-away debug key"
-            echo "suffix=-debug-signed" >> "$GITHUB_OUTPUT"
+            echo "::error::the repository secret TETHER_KEYSTORE_PASSWORD is missing: nothing is released"
+            exit 1
           fi
       - name: Unit tests and release builds
         working-directory: android
@@ -117,7 +119,8 @@ jobs:
           cp android/client/build/outputs/apk/release/client-release.apk "dist/SimBridge-Client-$VERSION$SUFFIX.apk"
           aapt2=$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort | tail -1)
           "$aapt2" dump badging "dist/SimBridge-Android-$VERSION$SUFFIX.apk" | head -1
-          rm -f "$RUNNER_TEMP/release.jks"
+          "$(dirname "$aapt2")/apksigner" verify --print-certs "dist/SimBridge-Android-$VERSION$SUFFIX.apk" | head -3
+          rm -f android/local.properties
       - uses: actions/upload-artifact@v7
         with:
           name: android

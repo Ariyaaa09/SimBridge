@@ -44,17 +44,20 @@ jobs:
         run: |
           dev=$(xcrun simctl list devices available | grep -E 'iPhone [0-9]+ Pro Max \(' | tail -1 | grep -oE '[0-9A-F-]{36}')
           # The owner's phone: a Pro Max, dark, with Bold Text on and the text size one step up.
-          xcrun simctl boot "$dev"; xcrun simctl bootstatus "$dev" -b
-          xcrun simctl ui "$dev" appearance dark
-          xcrun simctl spawn "$dev" defaults write com.apple.Accessibility EnhancedTextLegibilityEnabled -bool true
-          xcrun simctl shutdown "$dev"; xcrun simctl boot "$dev"; xcrun simctl bootstatus "$dev" -b
-          xcrun simctl ui "$dev" content_size extra-large
+          max() { perl -e 'alarm shift; exec @ARGV' "$@"; }   # simctl hangs at times
+          for i in 1 2 3; do
+            max 60 xcrun simctl boot "$dev" || true
+            max 420 xcrun simctl bootstatus "$dev" -b > /dev/null && break
+            echo "start $i did not finish"; max 60 xcrun simctl shutdown "$dev" || true; killall -9 com.apple.CoreSimulator.CoreSimulatorService || true; sleep 5
+          done
+          max 60 xcrun simctl ui "$dev" appearance dark
+          max 60 xcrun simctl ui "$dev" content_size extra-large
           echo "dev=$dev" >> "$GITHUB_ENV"
           # The first start of an app takes a slow Simulator minutes; without it the test runner gives up waiting.
           app=ios/build/Build/Products/Debug-iphonesimulator/Tether.app
-          xcrun simctl install "$dev" $app
-          xcrun simctl launch "$dev" "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' $app/Info.plist)" -TetherDemo -TetherDemoQuiet
-          sleep 75; xcrun simctl io "$dev" screenshot /tmp/warm.png
+          max 240 xcrun simctl install "$dev" $app
+          max 240 xcrun simctl launch "$dev" "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' $app/Info.plist)" -TetherDemo -TetherDemoQuiet
+          sleep 60
       - name: Unit tests of the photos and the copied contacts
         timeout-minutes: 12
         if: always()

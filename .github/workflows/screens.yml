@@ -39,7 +39,8 @@ jobs:
             -derivedDataPath build -skipMacroValidation CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS=$(uname -m) \
             build-for-testing -quiet > log2.txt 2>&1 || {
               grep -E 'error:' log2.txt | sort -u | sed "s#$PWD/##" | head -40 | while read -r l; do echo "::error::$l"; done; exit 1; }
-      - name: Pictures
+      - name: The owner's phone in the Simulator
+        timeout-minutes: 12
         run: |
           dev=$(xcrun simctl list devices available | grep -E 'iPhone [0-9]+ Pro Max \(' | tail -1 | grep -oE '[0-9A-F-]{36}')
           # The owner's phone: a Pro Max, dark, with Bold Text on and the text size one step up.
@@ -48,6 +49,40 @@ jobs:
           xcrun simctl spawn "$dev" defaults write com.apple.Accessibility EnhancedTextLegibilityEnabled -bool true
           xcrun simctl shutdown "$dev"; xcrun simctl boot "$dev"; xcrun simctl bootstatus "$dev" -b
           xcrun simctl ui "$dev" content_size extra-large
+          echo "dev=$dev" >> "$GITHUB_ENV"
+      - name: The call screen's buttons, used
+        timeout-minutes: 18
+        run: |
+          mkdir -p out
+          ( while true; do sleep 0.3; xcrun simctl io "$dev" screenshot --type=jpeg "out/live $(date +%H%M%S).jpg" >/dev/null 2>&1; done ) & live=$!
+          cd ios; mkdir -p "$PWD/../out"
+          TEST_RUNNER_SHOTS="$(cd ../out && pwd)" xcodebuild -project Tether.xcodeproj -scheme TetherUI -destination "id=$dev" -derivedDataPath build -skipMacroValidation \
+            CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS=$(uname -m) test-without-building -only-testing:TetherUITests/CallScreenUITests 2>&1 \
+            | grep -E "error:|Test Case|Executed|\*\*" | tail -60 | tee ../out/uitests.txt
+          kill $live
+          grep -q 'with 0 failures' ../out/uitests.txt
+      - name: Unit tests of the photos and the copied contacts
+        timeout-minutes: 12
+        if: always()
+        working-directory: ios
+        run: |
+          mkdir -p ../out
+          xcodebuild -project Tether.xcodeproj -scheme Tether -destination "id=$dev" -derivedDataPath build -skipMacroValidation \
+            CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS=$(uname -m) test-without-building -only-testing:TetherTests/ContactPhotosTests -only-testing:TetherTests/ContactsMirrorTests -only-testing:TetherTests/NewsTests -only-testing:TetherTests/AppModelReceivedTests 2>&1 \
+            | grep -E "error:|Test Case|Executed|\*\*" > all.txt || true
+          { grep -E "error:|' failed" all.txt || true; tail -8 all.txt; } | tee ../out/tests.txt
+      - name: Tests of what was added here
+        if: always()
+        run: |
+          set -o pipefail
+          cd ios/TetherCore && swift test --filter 'WakeBeaconTests|PersonPictureTests|AudioRoute' 2>&1 | tail -25
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: screens, path: out }
+      - name: Pictures
+        if: always()
+        timeout-minutes: 15
+        run: |
           app=ios/build/Build/Products/Debug-iphonesimulator/Tether.app
           id=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' $app/Info.plist)
           xcrun simctl install "$dev" $app
@@ -63,32 +98,6 @@ jobs:
           shot call -TetherDemoCall
           shot call-audio -TetherDemoCall -TetherDemoRoutes
           find ~/Library/Logs/DiagnosticReports -name 'Tether*' -exec cp {} out/ \; 2>/dev/null || true
-      - name: Unit tests of the photos and the copied contacts
-        working-directory: ios
-        run: |
-          dev=$(xcrun simctl list devices available | grep -E 'iPhone [0-9]+ Pro Max \(' | tail -1 | grep -oE '[0-9A-F-]{36}')
-          xcodebuild -project Tether.xcodeproj -scheme Tether -destination "id=$dev" -derivedDataPath build -skipMacroValidation \
-            CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS=$(uname -m) test-without-building -only-testing:TetherTests/ContactPhotosTests -only-testing:TetherTests/ContactsMirrorTests -only-testing:TetherTests/NewsTests -only-testing:TetherTests/AppModelReceivedTests 2>&1 \
-            | grep -E "error:|Test Case|Executed|\*\*" > all.txt || true
-          { grep -E "error:|' failed" all.txt || true; tail -8 all.txt; } | tee ../out/tests.txt
-      - name: The call screen's buttons, used
-        run: |
-          dev=$(xcrun simctl list devices available | grep -E 'iPhone [0-9]+ Pro Max \(' | tail -1 | grep -oE '[0-9A-F-]{36}')
-          ( while true; do sleep 0.3; xcrun simctl io "$dev" screenshot --type=jpeg "out/live $(date +%H%M%S).jpg" >/dev/null 2>&1; done ) & live=$!
-          cd ios; mkdir -p "$PWD/../out"
-          TEST_RUNNER_SHOTS="$(cd ../out && pwd)" xcodebuild -project Tether.xcodeproj -scheme TetherUI -destination "id=$dev" -derivedDataPath build -skipMacroValidation \
-            CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS=$(uname -m) test-without-building -only-testing:TetherUITests/CallScreenUITests 2>&1 \
-            | grep -E "error:|Test Case|Executed|\*\*" | tail -60 | tee ../out/uitests.txt
-          kill $live
-          grep -q 'with 0 failures' ../out/uitests.txt
-      - name: Tests of what was added here
-        if: always()
-        run: |
-          set -o pipefail
-          cd ios/TetherCore && swift test --filter 'WakeBeaconTests|PersonPictureTests|AudioRoute' 2>&1 | tail -25
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with: { name: screens, path: out }
       - name: Pictures to the screens branch
         if: always()
         run: |

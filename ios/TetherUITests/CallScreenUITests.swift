@@ -79,12 +79,14 @@ final class CallScreenUITests: TetherUITestCase {
         sleep(2)
         let places = [more.frame, audio.frame]
         let before = shot("before")
-        for (menu, item) in [(more, "Contacts"), (audio, "Headset")] {
+        // "Contacts" is also a tab behind the call screen: the menu's own item is found by its identifier.
+        for (menu, item, name) in [(more, element("incall.contacts"), "More"), (audio, button("Headset"), "Audio")] {
             tap(menu)
-            wait(button(item), "the menu did not open")
-            _ = shot("open \(item)")
+            wait(item, "the menu did not open")
+            _ = shot("\(name) open")
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)).tap()   // beside the menu: it closes
-            waitGone(button(item))
+            waitGone(item)
+            _ = shot("\(name) just closed")
         }
         sleep(2)
         XCTAssertEqual([more.frame, audio.frame], places)
@@ -92,6 +94,11 @@ final class CallScreenUITests: TetherUITestCase {
         tap(audio); tap(button("Speaker"))
         sleep(1)
         _ = shot("speaker picked")
+        for b in ["incall.hold", "incall.mute", "incall.keypad"] {
+            element(b).press(forDuration: 0.4)
+            _ = shot("used \(b)")
+            if b == "incall.keypad" { tap(element("incall.keypad.hide")) }
+        }
         tap(audio)
         wait(button("Speaker"))
         _ = shot("speaker checked")

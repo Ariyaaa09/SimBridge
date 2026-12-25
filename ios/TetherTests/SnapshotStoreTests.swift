@@ -75,12 +75,13 @@ final class SnapshotStoreTests: XCTestCase {
     /// Snapshot without being added here fails the first check.
     func testFullSnapshotSaveAndLoad() throws {
         XCTAssertEqual(Mirror(reflecting: Snapshot()).children.compactMap(\.label).sorted(),
-                       ["contacts", "contactsVersion", "drafts", "firstCallChecks", "lastStatus", "lists", "outbox", "readUpTo",
+                       ["contacts", "contactsVersion", "deleted", "drafts", "firstCallChecks", "lastStatus", "lists", "outbox", "readUpTo",
                         "recents", "recentsSeenUpTo", "sms", "smsSyncedUpTo", "textSim", "threadSim"], "a new saved field: add it to this test")
         var s = Snapshot()
         s.sms = [sms(5, thread: 1, read: true, date: 1_763_800_000_000, body: "Hi *there* 123456", sub: 3),
                  sms(6, thread: 2, incoming: false, read: true, date: 1_763_800_060_000, body: "سلام", sub: nil),
                  Sms(id: -1_763_800_120_000, thread: -4, addr: "+10000000004", body: "sending", date: 1_763_800_120_000, box: 4, read: true, sub: 2)]
+        s.deleted = [DeletedSms(sms: sms(4, thread: 1, read: true, date: 1_763_700_000_000, body: "gone"), at: 1_763_800_000_000)]
         s.contacts = [Contact(id: 11, name: "Test Person", phones: [Phone(n: "+10000000001", type: "custom", label: "Satellite"), Phone(n: "+10000000002")],
                               emails: ["test@example.com"], photo: "AAAA", starred: true)]
         s.recents = [CallEntry(id: 201, num: "+10000000001", name: "Test Person", date: 1_763_800_000_000, dur: 61, type: 3, sub: 2)]
@@ -116,6 +117,7 @@ final class SnapshotStoreTests: XCTestCase {
         XCTAssertEqual(b.textSim, s.textSim)
         XCTAssertEqual(b.lastStatus, s.lastStatus)
         XCTAssertEqual(b.lists, s.lists)
+        XCTAssertEqual(b.deleted, s.deleted)
         XCTAssertEqual(b.smsSyncedUpTo, 6)
         XCTAssertEqual(b.outbox?.count, 1)
         XCTAssertEqual(b.outbox?.first?.to, "+10000000004"); XCTAssertEqual(b.outbox?.first?.body, "sending")

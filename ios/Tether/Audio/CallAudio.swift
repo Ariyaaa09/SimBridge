@@ -216,6 +216,9 @@ final class CallAudio: @unchecked Sendable {
     /// silence was reported. A refused microphone captures exact zeros without any error.
     private var micSamples = 0
     private var micHeard = false
+    /// SimBridge: gets both sides while the call is recorded.
+    private var recorder: CallRecorder?
+    func record(_ r: CallRecorder?) { q.async { self.recorder = r } }
     private var micSilentReported = false
 
     /// From the call controller after every call update.
@@ -609,9 +612,12 @@ final class CallAudio: @unchecked Sendable {
         // last decoded frame, and the decoder then moves smoothly into this one.
         var filled = 0
         if missing > 0 && missing <= 2 {
-            for _ in 0..<missing { if let plc = coder.conceal() { playout.push(plc, at: now, concealed: true); filled += 1 } }
+            for _ in 0..<missing {
+                if let plc = coder.conceal() { playout.push(plc, at: now, concealed: true); filled += 1; recorder?.far(plc, rate: Int(coder.rate)) }
+            }
         }
         let pcm = coder.decode(f.payload)
+        recorder?.far(pcm, rate: Int(coder.rate))
         if SpeechLevel.isSpeech(pcm) { stats.speechFrames += 1 }
         if Self.echoTest, let back = coder.encode(pcm) {
             link.sendAudio(AudioFrame(codec: coder.id, seq: f.seq, payload: back))
@@ -645,6 +651,9 @@ final class CallAudio: @unchecked Sendable {
             fed = true; status.pointee = .haveData; return buf
         }
         captureAcc.append(contentsOf: UnsafeBufferPointer(start: out.int16ChannelData![0], count: Int(out.frameLength)))
+        // Muted: the other side does not hear it, so the recording does not either.
+        recorder?.near(muted ? [Int16](repeating: 0, count: Int(out.frameLength)) : Array(UnsafeBufferPointer(start: out.int16ChannelData![0], count: Int(out.frameLength))),
+                       rate: Int(format.sampleRate))
         let frame = Int(coder.rate / 50)
         if Self.echoTest { captureAcc.removeAll(); return }
         if !uplinkOpen || !phoneTakesUplink {

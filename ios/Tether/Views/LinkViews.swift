@@ -1,3 +1,4 @@
+import AppIntents
 import AVFoundation
 import Perception
 import SwiftUI
@@ -212,6 +213,7 @@ struct LinkView: View {
                     }
                 }
 
+                SiriSection()
                 PhoneLinksSection()
 
                 Section {
@@ -546,7 +548,10 @@ struct AboutSection: View {
         let info = Bundle.main.infoDictionary
         let v = info?["CFBundleShortVersionString"] as? String ?? "?"
         let b = info?["CFBundleVersion"] as? String ?? "?"
-        return "\(v) (\(b))"
+        // REGISTER: Persian digits in Persian, like every other number the app shows there.
+        let text = "\(v) (\(b))"
+        guard (Locale.preferredLanguages.first ?? "").hasPrefix("fa") else { return text }
+        return String(text.map { c in c.wholeNumberValue.map { Character(UnicodeScalar(0x06F0 + $0)!) } ?? c })
     }
 
     var body: some View {
@@ -787,6 +792,25 @@ struct BlockedListView: View {
             if model.blockLists.blocked.isEmpty { EmptyStateView("No Blocked Contacts", systemImage: "hand.raised") }
         }
         .navigationTitle("Blocked Contacts")
+    }
+}
+
+/// SimBridge: how to call with Siri, and iOS's own page of the app's shortcuts.
+struct SiriSection: View {
+    @Environment(\.appModel) private var model
+
+    var body: some View { WithPerceptionTracking { bodyContent } }
+
+    @ViewBuilder private var bodyContent: some View {
+        Section {
+            Label("“Hey Siri, Bridge \(model.siriPeople.first.map { CallPerson.spoken($0.name) } ?? "Ali")”", systemImage: "mic.circle")
+                .accessibilityIdentifier("link.siri")
+            ShortcutsLink()
+        } header: {
+            Text(verbatim: "Siri")
+        } footer: {
+            JustifiedText("Say the name after “Bridge”, in English. The app opens and calls through the Android phone.")
+        }
     }
 }
 

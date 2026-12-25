@@ -190,6 +190,7 @@ object Phone {
             }
         override fun getType(uri: Uri): String? = null
         override fun insert(uri: Uri, v: ContentValues?): Uri? {
+            if (smsWritesIgnored) return ContentUris.withAppendedId(uri, 0)   // as Android answers a refused insert
             val values = ContentValues(v); if (!values.containsKey("thread_id")) values.put("thread_id", threadOf(values.getAsString("address") ?: ""))
             return ContentUris.withAppendedId(uri, db.insert("sms", null, values))
         }

@@ -77,6 +77,15 @@ extension AppModel {
                 id += 1
             }
         }
+        // -TetherDemoFolders: advertisers (Spam), deleted texts, a draft and a recorded call.
+        if args.contains("-TetherDemoFolders") {
+            let ads = [("Shop", "حراج پایان فصل! تا ۷۰٪ تخفیف، ارسال رایگان\nلغو11"), ("+983000123456", "افتتاح شعبه جدید رستوران باران\nلغو11"),
+                       ("Store", "Black Friday sale: 50% off everything. Shop now at store.com")]
+            for (k, a) in ads.enumerated() {
+                sms.append(Sms(id: id, thread: Int64(21 + k), addr: a.0, body: a.1, date: now - Int64(k * 7 + 3) * 3_600_000, box: 1, read: k > 0, sub: 3))
+                id += 1
+            }
+        }
         injectDemo(sms: sms, contacts: contacts, recents: recents,
                    status: StatusBody(device: "Android phone", battery: 82, charging: false,
                                       sims: [SimInfo(slot: 0, sub: 3, name: "Personal", carrier: "Carrier A", signal: 4, net: "LTE", service: "in"),
@@ -89,6 +98,22 @@ extension AppModel {
                                       wifi: true, adbWifi: true,
                                       tools: .init(ussd: true, find: true, ringer: true), ringer: "vibrate", dnd: false),
                    lists: BlockLists(blocked: ["7000", "+15550199"], muted: [3], system: true))
+        if args.contains("-TetherDemoFolders") {
+            let deleted: [(String, String, Int64)] = [("+15550101", "Can you send me the address?", 1), ("+15550101", "Never mind, found it", 1), ("+15550109", "Your table is ready", 12)]
+            let day: Int64 = 86_400_000
+            var bin: [DeletedSms] = []
+            for (k, d) in deleted.enumerated() {
+                let text = Sms(id: Int64(9100 + k), thread: 1, addr: d.0, body: d.1, date: now - (d.2 + 1) * day, box: 1, read: true, sub: 3)
+                bin.append(DeletedSms(sms: text, at: now - d.2 * day))
+            }
+            injectDeleted(bin)
+            setDraft("I will call you tonight", for: "+15550103")
+            if let r = CallRecordings.shared.start(call: UUID(), number: "+15550101", name: "Sara Ahmadi") {
+                let tone = (0..<16000 * 12).map { Int16(3000 * sin(Double($0) * 0.17)) }
+                for k in stride(from: 0, to: tone.count, by: 1600) { let part = Array(tone[k..<k + 1600]); r.near(part, rate: 16000); r.far(part, rate: 16000) }
+                CallRecordings.shared.stop()
+            }
+        }
         // -TetherDemoPhoto: a made-up portrait for Sara, an emoji for Daniel (Edit › Add Photo).
         if args.contains("-TetherDemoPhoto") {
             setPicture(.set(PhotoShot.demo.draft), id: 0, name: "Sara Ahmadi", phones: [Phone(n: "+15550101")])

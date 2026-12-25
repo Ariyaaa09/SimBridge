@@ -47,7 +47,7 @@ public enum MsgType {
     public static let audioUplink = "audio.uplink"
     public static let selftest = "selftest", selftestResult = "selftest.result"
     public static let netGet = "net.get", netSet = "net.set", netState = "net.state"
-    public static let smsDelete = "sms.delete", smsDeleted = "sms.deleted", callsDelete = "calls.delete", callsDeleted = "calls.deleted"
+    public static let smsDelete = "sms.delete", smsDeleted = "sms.deleted", smsRestore = "sms.restore", smsRestored = "sms.restored", callsDelete = "calls.delete", callsDeleted = "calls.deleted"
     public static let listsSet = "lists.set", lists = "lists", syncIds = "sync.ids"
     public static let ussdSend = "ussd.send", ussdResult = "ussd.result", ussdReply = "ussd.reply", ussdCancel = "ussd.cancel"
     public static let phoneFind = "phone.find", phoneFinding = "phone.finding", ringerSet = "ringer.set", ringerResult = "ringer.result"
@@ -324,7 +324,10 @@ public struct SmsNew: Codable, Equatable, Sendable { public var item: Sms; publi
 /// user read it; the Android phone marks those messages read and forwards it to the other devices.
 public struct SmsRead: Codable, Equatable, Sendable {
     public var thread: Int64; public var upTo: Int64
-    public init(thread: Int64, upTo: Int64) { self.thread = thread; self.upTo = upTo }
+    /// REGISTER: the unread texts read, by id. The Android phone marks exactly these (an Android thread shared by a
+    /// bulk text is several conversations on the iPhone); older Android builds ignore it and use thread / upTo.
+    public var ids: [Int64]?
+    public init(thread: Int64, upTo: Int64, ids: [Int64]? = nil) { self.thread = thread; self.upTo = upTo; self.ids = ids }
 }
 /// The Android phone's unread incoming texts (after a sync and whenever its read flags change). Everything else
 /// was read there (or on the other device). `all` false: the list was capped, so only ids ≥ its smallest are known.
@@ -547,6 +550,20 @@ public struct SmsDelete: Codable, Equatable, Sendable {
 public struct SmsDeleted: Codable, Equatable, Sendable {
     public var ok: Bool; public var ids: [Int64]; public var thread: Int64?; public var err: String?
     public init(ok: Bool, ids: [Int64], thread: Int64? = nil, err: String? = nil) { self.ok = ok; self.ids = ids; self.thread = thread; self.err = err }
+}
+/// SimBridge: deleted texts to put back on the Android phone (Recently Deleted), which answers with them as it keeps
+/// them now (new ids).
+public struct SmsRestore: Codable, Equatable, Sendable {
+    public struct Item: Codable, Equatable, Sendable {
+        public var addr: String; public var body: String; public var date: Int64; public var box: Int; public var sub: Int?
+        public init(_ m: Sms) { addr = m.addr; body = m.body; date = m.date; box = m.box; sub = m.sub }
+    }
+    public var items: [Item]
+    public init(_ items: [Sms]) { self.items = items.map(Item.init) }
+}
+public struct SmsRestored: Codable, Equatable, Sendable {
+    public var ok: Bool; public var items: [Sms]; public var err: String?
+    public init(ok: Bool, items: [Sms], err: String? = nil) { self.ok = ok; self.items = items; self.err = err }
 }
 /// Delete call-log entries; `all` clears the whole log ("Clear All").
 public struct CallsDelete: Codable, Equatable, Sendable {

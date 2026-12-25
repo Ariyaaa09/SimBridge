@@ -13,6 +13,9 @@ struct InCallView: View {
     @State private var keypad = false
     #endif
     @State private var typed = ""
+    @ObservedObject private var recordings = CallRecordings.shared
+    @State private var askRecord = false
+    @AppStorage("register.record.told") private var recordTold = false
 
     var body: some View { WithPerceptionTracking { bodyContent } }
 
@@ -42,6 +45,12 @@ struct InCallView: View {
             .preferredColorScheme(.dark)
             .animation(.easeInOut(duration: 0.2), value: keypad)
             .onChangeCompat(of: call.uuid) { _ in keypad = false; typed = "" }
+            .alert("Record this call?", isPresented: $askRecord) {
+                Button("Record") { recordTold = true; model.startRecording() }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Tell the other person first. In many places it is against the law to record someone who does not know. The recording stays on this iPhone.")
+            }
         }
     }
 
@@ -97,6 +106,7 @@ struct InCallView: View {
                     .font(.system(size: 34, weight: .semibold))
                     .lineLimit(1).minimumScaleFactor(0.5)
             }
+            RecordingBadge(call: call.uuid)
             if CallAudioNotice.forCall(state: call.state, helper: model.status?.helper) == .needsWifi {
                 // The Android phone's audio helper is down and cannot start without Wi-Fi: the call has no audio at all.
                 Label("No call audio: turn on Wi-Fi on the Android phone for a moment.", systemImage: "speaker.slash.fill")
@@ -146,6 +156,14 @@ struct InCallView: View {
                     Button {
                         model.showCallScreen = false; model.callScreenDismissed = true; Router.shared.write(to: call.number)
                     } label: { Label("Message", systemImage: "message") }
+                    if recordings.current?.call == call.uuid {
+                        Button { model.stopRecording() } label: { Label("Stop Recording", systemImage: "stop.circle") }
+                            .accessibilityIdentifier("incall.record")
+                    } else {
+                        Button { if recordTold { model.startRecording() } else { askRecord = true } } label: { Label("Record Call", systemImage: "record.circle") }
+                            .disabled(!model.canRecord)
+                            .accessibilityIdentifier("incall.record")
+                    }
                 }
                 .disabled(!enabled)
                 VStack(spacing: 8) {

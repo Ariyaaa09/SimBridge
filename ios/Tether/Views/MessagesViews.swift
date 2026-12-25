@@ -13,7 +13,10 @@ struct MessagesView: View {
     @State private var blocking: String?
     @State private var editMode: EditMode = .inactive
     @State private var selection: Set<Int64> = []
+    @State private var folder = MessageFolder.inbox
     @State private var unreadOnly = false
+    @State private var draftsOnly = false
+    @State private var managing = false
     @State private var showStarred = false
     @State private var confirmDeleteSelected = false
     /// "Read All" from the row at the top of the list: asks first (it marks the texts read on the Android phone too).
@@ -21,7 +24,21 @@ struct MessagesView: View {
 
     private var selecting: Bool { editMode.isEditing }
     private var visibleConversations: [Conversation] {
-        unreadOnly ? model.conversations.filter { $0.unread > 0 } : model.conversations
+        let all = model.conversations.filter { $0.spam == (folder == .spam) }
+        if unreadOnly { return all.filter { $0.unread > 0 } }
+        if draftsOnly { return all.filter { !draft($0).isEmpty } }
+        return all
+    }
+
+    /// A sender without a number cannot be written to.
+    private func draft(_ c: Conversation) -> String { PhoneNumber.matchKey(c.address).isEmpty ? "" : model.draft(for: c.address) }
+
+    private var title: LocalizedStringKey {
+        switch folder {
+        case .spam: "Spam"
+        case .deleted: "Recently Deleted"
+        case .inbox: unreadOnly ? "Unread" : draftsOnly ? "Drafts" : "Messages"
+        }
     }
     /// Only conversations that are still on screen are acted on: one deleted or filtered out meanwhile is not.
     private var selected: [Conversation] { visibleConversations.filter { selection.contains($0.thread) } }
@@ -68,8 +85,18 @@ struct MessagesView: View {
         }
     }
 
+    /// Somebody in the contacts never goes to Spam.
+    @ViewBuilder private func spamButton(_ c: Conversation) -> some View {
+        if c.spam {
+            Button { model.notSpam(c.address) } label: { Label("Not Spam", systemImage: "tray.and.arrow.up") }
+        } else if model.name(for: c.address) == nil {
+            Button { model.moveToSpam(c.address) } label: { Label("Move to Spam", systemImage: "xmark.bin") }
+        }
+    }
+
     @ViewBuilder private func conversationMenu(_ c: Conversation) -> some View {
         muteButton(c)
+        spamButton(c)
         if model.isBlocked(c.address) {
             Button { model.setBlocked(c.address, false) } label: { Label("Unblock", systemImage: "hand.raised.slash") }
         } else {
@@ -82,6 +109,8 @@ struct MessagesView: View {
 
     @ViewBuilder private var bodyContent: some View {
         NavigationStack(path: $path) {
+            Group {
+            if folder == .deleted { RecentlyDeletedList() } else {
             // A tap on a row opens it, two fingers swiped down the rows select them (listSelection).
             List(selection: listSelection) {
                 // Search hits are messages, whose ids must not mix with the selected conversations' ids.
@@ -100,7 +129,7 @@ struct MessagesView: View {
                 } else {
                     let rows = visibleConversations
                     ForEach(rows) { c in
-                        NavigationLink(value: c.thread) { ConversationRow(conversation: c) }.ownChevron()
+                        NavigationLink(value: c.thread) { ConversationRow(conversation: c, draft: draftsOnly ? draft(c) : nil) }.ownChevron()
                             // On the link, not inside its label, where the list does not see them.
                             .listRowInsets(EdgeInsets(top: 0, leading: 7.7, bottom: 0, trailing: 20))
                             .listRowSeparator(c.thread == rows.first?.thread ? .hidden : .automatic, edges: .top)
@@ -110,6 +139,7 @@ struct MessagesView: View {
                                     Button { model.markRead(threads: [c.thread]) } label: { Label("Read", systemImage: "envelope.open") }
                                         .tint(.blue)
                                 }
+                                if c.spam { spamButton(c).tint(.green) }
                             }
                             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                                 Button(role: .destructive) { deleting = c } label: { Label("Delete", systemImage: "trash") }
@@ -123,7 +153,11 @@ struct MessagesView: View {
             .accessibilityIdentifier("messages.list")
             .environment(\.editMode, $editMode)
             .overlay {
-                if model.conversations.isEmpty && search.isEmpty {
+                if folder == .spam && visibleConversations.isEmpty && search.isEmpty {
+                    EmptyStateView("No Spam", systemImage: "xmark.bin")
+                } else if draftsOnly && visibleConversations.isEmpty && search.isEmpty {
+                    EmptyStateView("No Drafts", systemImage: "square.and.pencil")
+                } else if model.conversations.isEmpty && search.isEmpty {
                     EmptyStateView(model.syncing ? "Syncing…" : "No messages",
                                            systemImage: "message",
                                            description: Text(model.isPaired ? "" : "Pair with your Android phone in the Link tab."))
@@ -144,8 +178,8 @@ struct MessagesView: View {
                     finishSelecting()
                 }
             } message: {
-                Text(selected.count == 1 ? LocalizedStringKey("This conversation will be deleted from your Android phone and all your devices.")
-                     : LocalizedStringKey("These conversations will be deleted from your Android phone and all your devices."))
+                Text(selected.count == 1 ? LocalizedStringKey("It will be deleted from your Android phone too. For 30 days you can recover it in Recently Deleted.")
+                     : LocalizedStringKey("They will be deleted from your Android phone too. For 30 days you can recover them in Recently Deleted."))
             }
             .confirmationDialog(deleting.map { model.displayName($0.address) } ?? "",
                                 isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible) {
@@ -153,7 +187,7 @@ struct MessagesView: View {
                     Button("Delete Conversation", role: .destructive) { model.deleteConversation(c.thread) }
                 }
             } message: {
-                Text("This conversation will be deleted from your Android phone and all your devices.")
+                Text("It will be deleted from your Android phone too. For 30 days you can recover it in Recently Deleted.")
             }
             .confirmationDialog(blocking.map { model.displayName($0) } ?? "",
                                 isPresented: Binding(get: { blocking != nil }, set: { if !$0 { blocking = nil } }), titleVisibility: .visible) {
@@ -166,7 +200,9 @@ struct MessagesView: View {
             .searchable(text: $search, prompt: Text("Search messages"))
             .scrollDismissesKeyboard(.immediately)
             .refreshable { model.requestSync() }
-            .navigationTitle(unreadOnly ? LocalizedStringKey("Unread") : LocalizedStringKey("Messages"))
+            }
+            }
+            .navigationTitle(title)
             .toolbar(selecting ? .hidden : .automatic, for: .tabBar)
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
@@ -176,13 +212,13 @@ struct MessagesView: View {
                             selection = all ? [] : Set(visibleConversations.map(\.thread))
                         }
                         .accessibilityIdentifier("messages.selectAll")
-                    } else {
+                    } else if folder != .deleted {
                         HStack(spacing: 14) {
                         Menu {
                             Button { startSelecting() } label: { Label("Select Messages", systemImage: "checkmark.circle") }
-                                .disabled(model.conversations.isEmpty)
-                            Button { model.markAllRead() } label: { Label("Read All", systemImage: "envelope.open") }
-                                .disabled(model.unreadTotal == 0)
+                                .disabled(visibleConversations.isEmpty)
+                            Button { model.markAllRead(spam: folder == .spam) } label: { Label("Read All", systemImage: "envelope.open") }
+                                .disabled(!visibleConversations.contains { $0.unread > 0 })
                         } label: { Text("Edit").fontWeight(.medium) }
                         .tint(.primary)
                         .accessibilityIdentifier("messages.edit")
@@ -194,15 +230,8 @@ struct MessagesView: View {
                         Button { finishSelecting() } label: { Text("Done").fontWeight(.semibold) }
                             .accessibilityIdentifier("messages.done")
                     } else {
-                        Menu {
-                            Picker("Filter", selection: $unreadOnly) {
-                                Label("All Messages", systemImage: "message").tag(false)
-                                Label("Unread", systemImage: "message.badge").tag(true)
-                            }
-                            Button { showStarred = true } label: { Label("Starred", systemImage: "star") }
-                        } label: { Image(systemName: "line.3.horizontal.decrease").accessibilityLabel(Text("Filter")) }
-                        .tint(.primary)
-                        .accessibilityIdentifier("messages.filter")
+                        MessagesFilterMenu(folder: $folder, unreadOnly: $unreadOnly, draftsOnly: $draftsOnly,
+                                           starred: { showStarred = true }, manage: { managing = true })
                     }
                 }
                 ToolbarItem(placement: .navigationBarTrailing) {
@@ -232,6 +261,9 @@ struct MessagesView: View {
                 }
             }
             .navigationDestination(for: Int64.self) { ThreadView(thread: $0) }
+            .sheet(isPresented: $managing) {
+                ManageFilteringView().environment(\.appModel, AppModel.shared)
+            }
             .sheet(isPresented: $showStarred) {
                 NavigationStack { StarredView { t in showStarred = false; path = [t] } }
                     .environment(\.appModel, AppModel.shared).environment(\.router, Router.shared)
@@ -276,6 +308,8 @@ struct MessagesView: View {
 struct ConversationRow: View {
     @Environment(\.appModel) private var model
     let conversation: Conversation
+    /// Shown instead of the newest text (Filter By › Drafts).
+    var draft: String?
 
     var body: some View { WithPerceptionTracking { bodyContent } }
 
@@ -315,8 +349,8 @@ struct ConversationRow: View {
                         .padding(.leading, 4)
                 }
                 // On the side its own language starts from, as Messages does.
-                let preview = MessageText.plain(conversation.last.body)
-                Text(preview).font(.v(.subheadline)).foregroundStyle(.secondary).lineLimit(2)
+                let preview = draft ?? MessageText.plain(conversation.last.body)
+                Text(draft == nil ? preview : String(localized: "Draft: \(preview)")).font(.v(.subheadline)).foregroundStyle(.secondary).lineLimit(2)
                     .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .topLeading)
                     .environment(\.layoutDirection, TextSide.rightToLeft(preview) ? .rightToLeft : .leftToRight)
@@ -589,8 +623,8 @@ struct ThreadView: View {
                 finishSelecting()
             }
         } message: {
-            Text(chosen.count == 1 ? LocalizedStringKey("This message will be deleted from your Android phone and all your devices.")
-                 : LocalizedStringKey("These messages will be deleted from your Android phone and all your devices."))
+            Text(chosen.count == 1 ? LocalizedStringKey("It will be deleted from your Android phone too. For 30 days you can recover it in Recently Deleted.")
+                 : LocalizedStringKey("They will be deleted from your Android phone too. For 30 days you can recover them in Recently Deleted."))
         }
         .sheet(item: $selectingText) { SelectTextView(text: $0.body) }
         .sheet(item: $forwarding) { draft in
@@ -603,7 +637,7 @@ struct ThreadView: View {
         .confirmationDialog(name, isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete Conversation", role: .destructive) { model.deleteConversation(thread); dismiss() }
         } message: {
-            Text("This conversation will be deleted from your Android phone and all your devices.")
+            Text("It will be deleted from your Android phone too. For 30 days you can recover it in Recently Deleted.")
         }
         .confirmationDialog(name, isPresented: $confirmBlock, titleVisibility: .visible) {
             Button("Block Contact", role: .destructive) { model.setBlocked(address, true) }
@@ -845,7 +879,7 @@ struct Bubble: View {
         .confirmationDialog("Delete Message", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete Message", role: .destructive) { model.deleteMessages([message.id] + reactionTexts) }
         } message: {
-            Text("This message will be deleted from your Android phone and all your devices.")
+            Text("It will be deleted from your Android phone too. For 30 days you can recover it in Recently Deleted.")
         }
         .confirmationDialog(phone ?? "", isPresented: Binding(get: { phone != nil }, set: { if !$0 { phone = nil } }),
                             titleVisibility: .visible) {

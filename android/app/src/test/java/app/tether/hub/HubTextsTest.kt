@@ -112,6 +112,19 @@ class HubTextsTest {
         assertTrue("never echoed to the client that read it", a.none(T.SMS_READ))
     }
 
+    /** REGISTER: the iPhone names the texts it read (one person's part of a thread shared by a bulk text). */
+    @Test fun readByIdsMarksOnlyThoseTexts() {
+        val mine = Phone.sms("+10000000001", "mine", read = false)
+        val theirs = Phone.sms("+10000000001", "someone else's in the same thread", read = false)
+        val a = FakeClient(app).connect(name = "Test A"); val b = FakeClient(app).connect(name = "Test B")
+        a.clear(); b.clear()
+        a.send(T.SMS_READ, JSONObject().put("thread", Phone.threadOf("+10000000001")).put("upTo", theirs)
+            .put("ids", JSONArray().put(mine)), id = null)
+        val fwd = b.await(T.SMS_READ)
+        assertEquals(listOf(mine), longs(fwd.b.getJSONArray("ids")))
+        assertTrue(Phone.isRead(mine)); assertFalse("not named", Phone.isRead(theirs))
+    }
+
     @Test fun deleteByIdsRemovesTheRowsAndEveryClientHearsIt() {
         val keep = Phone.sms("+10000000001", "keep")
         val d1 = Phone.sms("+10000000001", "delete 1"); val d2 = Phone.sms("+10000000001", "delete 2")
@@ -132,6 +145,28 @@ class HubTextsTest {
         assertTrue(r.b.getBoolean("ok")); assertEquals(thread, r.b.getLong("thread")); assertEquals(2, r.b.getJSONArray("ids").length())
         assertEquals(listOf(other), Phone.smsIds())
         assertFalse(app.lists.isMuted(thread))
+    }
+
+    /** SimBridge: Recently Deleted on the iPhone puts texts back: same number, time and side, read, and no news. */
+    @Test fun restoredTextsComeBackReadAndAreNotToldAsNews() {
+        val old = System.currentTimeMillis() - 86_400_000
+        val keep = Phone.sms("+10000000001", "keep")
+        val c = FakeClient(app).connect()
+        c.clear()
+        val items = JSONArray()
+            .put(JSONObject().put("addr", "+10000000002").put("body", "theirs").put("date", old).put("box", 1).put("sub", Phone.SUB_A))
+            .put(JSONObject().put("addr", "+10000000002").put("body", "mine").put("date", old + 1000).put("box", 4))
+        val r = c.ask(T.SMS_RESTORE, JSONObject().put("items", items), T.SMS_RESTORED)
+        assertTrue(r.b.getBoolean("ok"))
+        val back = r.b.getJSONArray("items")
+        assertEquals(2, back.length())
+        val first = back.getJSONObject(0); val second = back.getJSONObject(1)
+        assertEquals("theirs", first.getString("body")); assertEquals(old, first.getLong("date"))
+        assertTrue(first.getBoolean("read")); assertEquals(Phone.SUB_A, first.getInt("sub"))
+        assertEquals("a waiting text comes back as sent, never sent again", 2, second.getInt("box"))
+        assertNull(radio.lastSentMultipartTextMessageParams)
+        assertEquals(listOf(keep, first.getLong("id"), second.getLong("id")), Phone.smsIds())
+        assertTrue(app.sms.isRestored(first.getLong("id")))
     }
 
     @Test fun aNewTextIsPushedLiveButNotFromABlockedSender() {

@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.4.0 — 2026-12-26
+
+- iPhone: Messages has the iPhone's filter menu: Messages, Spam, Recently Deleted, Unread, Drafts and Manage Filtering.
+  Advertising from senders who are not in the contacts goes to Spam without a notification; codes, bank texts, orders and
+  people one knows stay. Not Spam and Move to Spam correct it, Manage Filtering switches it off.
+- Deleted texts stay on the iPhone for 30 days (Recently Deleted); Recover puts them back on both phones.
+- iPhone: the favourites stand on top of Calls as cards; a tap calls. Edit › Edit Favorites orders, adds and removes them.
+- iPhone: Siri calls with the name Bridge: "Hey Siri, Bridge Ali".
+- iPhone: a missed call's notification has Call Back and Message.
+- iPhone: More › Record Call records both sides of a call. The recordings stay on the iPhone (Calls › filter › Call
+  Recordings, and on the contact's card).
+- From REGISTER 1.3.8–1.4.0: a reply from a bulk text's conversation goes to its person only (Android keeps such a text in
+  one conversation for everybody); texts read on the iPhone are marked read on the Android phone one by one; a text opened
+  from the Android phone's notification loses its notification on the iPhone; read texts' notifications leave the iPhone;
+  after a restart of Android's system services the call helper starts afresh (the caller was heard 3 s late).
+- Android: the link log says how many texts read on the iPhone were marked read.
+
 ## 2.3.2 — 2026-12-25
 
 - iPhone: Speaker, iPhone and the headphones in a call's Audio menu take effect. With headphones playing and the iPhone's own

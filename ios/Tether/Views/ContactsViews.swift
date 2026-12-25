@@ -211,6 +211,7 @@ struct ContactDetailView: View {
                 }
             }
             CallHistoryBox(title: contact.name, calls: calls, picture: picture)
+            RecordingsBox(numbers: contact.phones.map(\.n), picture: picture)
             Section {
                 ForEach(contact.phones, id: \.self) { p in
                     HStack {

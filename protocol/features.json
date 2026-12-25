@@ -65,6 +65,14 @@
         {"file": "ios/TetherTests/AppModelSendTests.swift", "tests": ["testRefusedDeleteAsksForAFullSync"]}
       ]
     },
+    "sms.restore": {
+      "android": [{"file": "android/app/src/test/java/app/tether/hub/HubTextsTest.kt", "tests": ["restoredTextsComeBackReadAndAreNotToldAsNews"]}],
+      "ios": [{"file": "ios/TetherTests/MessageFoldersTests.swift", "tests": ["testDeletedTextsCanBeRecovered"]}]
+    },
+    "sms.restored": {
+      "android": [{"file": "android/app/src/test/java/app/tether/hub/HubTextsTest.kt", "tests": ["restoredTextsComeBackReadAndAreNotToldAsNews"]}],
+      "ios": [{"file": "ios/TetherTests/MessageFoldersTests.swift", "tests": ["testDeletedTextsCanBeRecovered"]}]
+    },
     "sms.schedule": {
       "android": [{"file": "android/app/src/test/java/app/tether/hub/HubTextsTest.kt", "tests": ["scheduledTextsAreKeptListedToEveryClientAndUnscheduled", "anInvalidScheduleIsRefusedWithItsReasonAndNotKept"]}],
       "client": [

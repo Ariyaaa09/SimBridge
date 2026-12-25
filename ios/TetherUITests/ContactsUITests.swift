@@ -8,7 +8,7 @@ final class ContactsUITests: TetherUITestCase {
         launch()
         openTab("Contacts")
         wait(element("contacts.list"))
-        wait(text("Favourites"), "no Favourites section")
+        wait(text("Favorites"), "no Favourites section")
         wait(element("favourite.info.0"))
         XCTAssertTrue(element("favourite.info.1").exists)
         XCTAssertFalse(element("favourite.info.2").exists, "a contact that is not starred is a favourite")
@@ -25,7 +25,7 @@ final class ContactsUITests: TetherUITestCase {
         XCTAssertTrue(button("Call").exists)
         XCTAssertTrue(waitHittable(element("contact.star")).isEnabled)
         XCTAssertTrue(element("contact.edit").isEnabled)
-        XCTAssertEqual(element("contact.star").label, "Add to Favourites")
+        XCTAssertEqual(element("contact.star").label, "Add to Favorites")
         goBack()
         wait(element("contacts.list"))
     }
@@ -53,7 +53,7 @@ final class ContactsUITests: TetherUITestCase {
         tap(element("favourite.info.0"))
         wait(element("contact.detail"))
         wait(text("Sara Ahmadi"))
-        XCTAssertEqual(element("contact.star").label, "Remove from Favourites")
+        XCTAssertEqual(element("contact.star").label, "Remove from Favorites")
     }
 
     func testMessageFromAContactOpensItsConversation() {
@@ -84,7 +84,7 @@ final class ContactsUITests: TetherUITestCase {
         field.typeText("Dan")
         wait(element("contact.1"))
         XCTAssertFalse(element("contact.2").exists, "search shows a contact that does not match")
-        XCTAssertFalse(text("Favourites").exists, "Favourites stay while searching")
+        XCTAssertFalse(text("Favorites").exists, "Favourites stay while searching")
     }
 
     func testPlusMenuOffersNewContactAndImport() {

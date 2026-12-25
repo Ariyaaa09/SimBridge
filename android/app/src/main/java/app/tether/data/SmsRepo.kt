@@ -111,7 +111,7 @@ class SmsRepo(private val ctx: Context) {
         val news = synchronized(this) {
             val reused = usedAgain()
             val l = reused + since(lastPushed.coerceAtLeast(1), 200)
-            again.addAll(l.map { it.id }.filter { it <= peak })
+            again.addAll(l.map { it.id }.filter { it <= peak && it !in restored })
             l.maxOfOrNull { it.id }?.let { if (it > lastPushed) lastPushed = it; if (it > peak) peak = it }
             l.maxOfOrNull { it.date }?.let { if (it > lastDate) lastDate = it }
             l
@@ -150,6 +150,27 @@ class SmsRepo(private val ctx: Context) {
         -1
     }
 
+    /**
+     * REGISTER: exactly these texts read (an iPhone conversation can be part of an Android thread shared by a bulk
+     * text, so thread / upTo would miss them or mark someone else's). Returns the rows written, -1 when refused.
+     */
+    fun markReadIds(ids: List<Long>): Int = try {
+        val v = android.content.ContentValues().apply { put("read", 1); put("seen", 1) }
+        ids.filter { it > 0 }.chunked(200).sumOf { chunk ->
+            ctx.contentResolver.update(uri, v, "_id IN (${chunk.joinToString(",")}) AND read = 0 AND type = 1", null)
+        }
+    } catch (t: Throwable) {
+        Log.w("Tether", "mark read refused: ${t.message}")
+        -1
+    }
+
+    fun unreadCountIds(ids: List<Long>): Int = ids.filter { it > 0 }.chunked(200).sumOf { chunk ->
+        try {
+            ctx.contentResolver.query(uri, arrayOf("_id"), "_id IN (${chunk.joinToString(",")}) AND read = 0 AND type = 1", null, null)
+                ?.use { it.count } ?: 0
+        } catch (t: Throwable) { 0 }
+    }
+
     fun unreadCount(thread: Long, upTo: Long = Long.MAX_VALUE): Int = try {
         ctx.contentResolver.query(uri, arrayOf("_id"), "thread_id = ? AND _id <= ? AND read = 0 AND type = 1",
             arrayOf(thread.toString(), upTo.toString()), null)
@@ -179,6 +200,38 @@ class SmsRepo(private val ctx: Context) {
             Log.w(TAG, "delete refused: ${t.message}")
             null
         }
+    }
+
+    /** Rows put back by [restore]: no news, whatever their id. */
+    private val restored = java.util.Collections.synchronizedSet(HashSet<Long>())
+    fun isRestored(id: Long): Boolean = id in restored
+
+    /**
+     * SimBridge: puts deleted texts back (Recently Deleted on the iPhone), with their number, time, side and SIM, as
+     * read. Android gives them new ids and their number's conversation. Needs the same WRITE_SMS app-op as [markRead].
+     * Returns the new rows, or null when the write was refused.
+     */
+    fun restore(items: List<Sms>): List<Sms>? {
+        val out = ArrayList<Sms>()
+        for (s in items) {
+            if (s.addr.isBlank()) continue
+            val v = android.content.ContentValues().apply {
+                put("address", s.addr); put("body", s.body); put("date", s.date); put("read", 1); put("seen", 1)
+                // Never "outbox" or "queued": Android could send such a text again.
+                put("type", when (s.box) { 1 -> 1; 5 -> 5; else -> 2 })
+                s.sub?.takeIf { it >= 0 }?.let { put("sub_id", it) }
+            }
+            // The lock poll() takes: it must know the row is a restored one before it can see it.
+            val id = synchronized(this) {
+                val n = try { ctx.contentResolver.insert(uri, v)?.lastPathSegment?.toLongOrNull() ?: 0 }
+                    catch (t: Throwable) { Log.w(TAG, "restore refused: ${t.message}"); 0 }
+                if (n > 0) restored.add(n)
+                n
+            }
+            if (id <= 0) return if (out.isEmpty()) null else out
+            query("_id = ?", arrayOf(id.toString()), "_id DESC", 1).firstOrNull()?.let { out.add(it) }
+        }
+        return out
     }
 
     /** The numbers a conversation is with (SimBridge: to find its notification). */

@@ -14,6 +14,9 @@ final class Notifications: NSObject, UNUserNotificationCenterDelegate {
     static let otpCategory = "SMS_OTP"
     static let copyAction = "COPY_CODE"
     static let replyAction = "REPLY"
+    static let missedCategory = "MISSED_CALL"
+    static let callBackAction = "CALL_BACK"
+    static let messageAction = "MESSAGE"
     /// True in the build variant signed with com.apple.developer.usernotifications.communication
     /// (tools/reinstall-ios.sh tries that first): iOS then shows the sender's picture large on the left with the
     /// app's icon as a small badge, like Messages. Without it iOS always puts the app icon on the left.
@@ -28,9 +31,16 @@ final class Notifications: NSObject, UNUserNotificationCenterDelegate {
                                                   options: [], textInputButtonTitle: String(localized: "Send"),
                                                   textInputPlaceholder: String(localized: "Message"))
         let copy = UNNotificationAction(identifier: Self.copyAction, title: String(localized: "Copy code"), options: [])
+        // SimBridge: on a missed call, as Phone has them. Call Back opens the app (iOS starts calls only from there).
+        let callBack = UNNotificationAction(identifier: Self.callBackAction, title: String(localized: "Call Back"), options: [.foreground],
+                                            icon: UNNotificationActionIcon(systemImageName: "phone"))
+        let message = UNTextInputNotificationAction(identifier: Self.messageAction, title: String(localized: "Message"), options: [],
+                                                    icon: UNNotificationActionIcon(systemImageName: "message"),
+                                                    textInputButtonTitle: String(localized: "Send"), textInputPlaceholder: String(localized: "Message"))
         center.setNotificationCategories([
             UNNotificationCategory(identifier: Self.smsCategory, actions: [reply], intentIdentifiers: []),
             UNNotificationCategory(identifier: Self.otpCategory, actions: [copy, reply], intentIdentifiers: []),
+            UNNotificationCategory(identifier: Self.missedCategory, actions: [callBack, message], intentIdentifiers: []),
         ])
         // Simulator screenshots (-TetherDemoQuiet) must not be covered by the permission alert.
         if ProcessInfo.processInfo.arguments.contains("-TetherDemoQuiet") || AppModel.runningTests { return }
@@ -45,7 +55,7 @@ final class Notifications: NSObject, UNUserNotificationCenterDelegate {
         if let sim { content.subtitle = sim }   // which SIM it came in on (two SIMs only)
         content.sound = .default
         content.threadIdentifier = "sms-\(m.thread)"
-        content.userInfo = ["thread": m.thread, "addr": m.addr, "sub": m.sub ?? -1]
+        content.userInfo = ["thread": m.thread, "addr": m.addr, "sub": m.sub ?? -1, "id": m.id]
         if let code = OTPExtractor.extract(m.body) {
             content.categoryIdentifier = Self.otpCategory
             content.userInfo["code"] = code
@@ -97,6 +107,13 @@ final class Notifications: NSObject, UNUserNotificationCenterDelegate {
         content.body = [name, sim, time].compactMap { $0 }.joined(separator: " · ")
         content.sound = .default
         content.threadIdentifier = "missed-calls"
+        // A withheld number can be neither called nor written to.
+        if let n = DialLink.dialable(c.num) {
+            content.categoryIdentifier = Self.missedCategory
+            content.userInfo = ["num": n, "sub": c.sub ?? -1]
+        } else {
+            content.userInfo = ["num": ""]
+        }
         center.add(UNNotificationRequest(identifier: "missed-\(c.id)", content: content, trigger: nil))
     }
 
@@ -123,6 +140,26 @@ final class Notifications: NSObject, UNUserNotificationCenterDelegate {
         center.getDeliveredNotifications { [center] list in
             let ids = list.map(\.request.identifier).filter { $0.hasPrefix("missed-") }
             if !ids.isEmpty { center.removeDeliveredNotifications(withIdentifiers: ids) }
+        }
+    }
+
+    /// REGISTER: removes every delivered text notification whose text is not in `unread` (read here, on the Android
+    /// phone or elsewhere, or deleted), going by what iOS actually holds: clearing by conversation missed some
+    /// (2026-12-12: notifications stayed after the text was read on the iPhone and on the Android phone).
+    /// `done` gets how many text notifications were there and how many were removed.
+    func sweepSms(unread: Set<Int64>, done: (@Sendable (Int, Int) -> Void)? = nil) {
+        center.getDeliveredNotifications { [center] list in
+            let sms = list.filter { $0.request.identifier.hasPrefix("sms-") }
+            let gone = sms.filter { n in
+                let id = Int64(n.request.identifier.dropFirst(4)) ?? (n.request.content.userInfo["id"] as? Int64)
+                return id.map { !unread.contains($0) } ?? false
+            }.map { $0.request.identifier }
+            if !gone.isEmpty {
+                center.removeDeliveredNotifications(withIdentifiers: gone)
+                // Some iOS versions leave a communication notification up after the first removal: once more.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1) { center.removeDeliveredNotifications(withIdentifiers: gone) }
+            }
+            done?(sms.count, gone.count)
         }
     }
 
@@ -159,7 +196,23 @@ final class Notifications: NSObject, UNUserNotificationCenterDelegate {
                 }
                 return
             }
+        case Self.callBackAction:
+            if let num = info["num"] as? String {
+                let sub = (info["sub"] as? Int).flatMap { $0 >= 0 ? $0 : nil }
+                Task { @MainActor in Router.shared.callNow(num, sub: sub) }
+            }
+        case Self.messageAction:
+            if let text = (response as? UNTextInputNotificationResponse)?.userText, let num = info["num"] as? String {
+                let sub = (info["sub"] as? Int).flatMap { $0 >= 0 ? $0 : nil }
+                Task { @MainActor in
+                    AppModel.shared.sendSms(to: num, body: text, sub: sub)
+                    AppModel.shared.persistNow()
+                    completionHandler()
+                }
+                return
+            }
         case UNNotificationDefaultActionIdentifier:
+            if info["num"] != nil { Task { @MainActor in Router.shared.tab = .recents } }
             if let thread = info["thread"] as? Int64 {
                 Task { @MainActor in Router.shared.open(thread: thread) }
             }
@@ -264,21 +317,34 @@ final class AwayAlert: ObservableObject {
             center.add(UNNotificationRequest(identifier: Self.lostId, content: c,
                                              trigger: UNTimeIntervalNotificationTrigger(timeInterval: 30, repeats: false)))
         } else {
-            guard lostScheduled else { return }
+            // REGISTER: not only when this run scheduled it: iOS may have ended and relaunched the app while the link
+            // was down, and the "away" notice it had shown then stayed up after the link came back (2026-12-17).
+            let scheduled = lostScheduled
             lostScheduled = false
             center.removePendingNotificationRequests(withIdentifiers: [Self.lostId])
             center.removeDeliveredNotifications(withIdentifiers: [Self.weakId])
             // Only when "away" was really shown: then say it is back (and take the old one away).
+            let announce = enabled
             center.getDeliveredNotifications { [center] list in
                 guard list.contains(where: { $0.request.identifier == Self.lostId }) else { return }
                 center.removeDeliveredNotifications(withIdentifiers: [Self.lostId])
+                guard announce || scheduled else { return }
                 let c = UNMutableNotificationContent()
                 c.title = String(localized: "Back in range")
                 c.body = String(localized: "Linked to the Android phone again.")
                 c.threadIdentifier = "away"
                 center.add(UNNotificationRequest(identifier: Self.backId, content: c, trigger: nil))
+                // The "back" notice only matters for a while: it goes by itself after 10 minutes if the app runs.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 600) { center.removeDeliveredNotifications(withIdentifiers: [Self.backId]) }
             }
         }
+    }
+
+    /// REGISTER: the app came to the front with the link up: no "away", "weak" or "back" notice is still needed.
+    func linkUpOnOpen() {
+        center.removePendingNotificationRequests(withIdentifiers: [Self.lostId])
+        center.removeDeliveredNotifications(withIdentifiers: [Self.lostId, Self.weakId, Self.backId])
+        lostScheduled = false
     }
 
     /// The signal became weak (true) or fine again (false).

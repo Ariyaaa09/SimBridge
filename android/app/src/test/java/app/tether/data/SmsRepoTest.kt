@@ -85,6 +85,16 @@ class SmsRepoTest {
         assertEquals(listOf(m2), Phone.smsIds())
     }
 
+    /** SimBridge: Android answers a refused insert with row 0: that is no restored text. */
+    @Test fun aRefusedRestoreIsSaidAndPutsNothingBack() {
+        val text = app.tether.core.Sms(0, 0, "+10000000001", "gone", 100L, 1, true, null)
+        Phone.smsWritesIgnored = true
+        assertNull(repo.restore(listOf(text)))
+        assertTrue(Phone.smsIds().isEmpty())
+        Phone.smsWritesIgnored = false
+        assertEquals(listOf("gone"), repo.restore(listOf(text))?.map { it.body })
+    }
+
     /** SimBridge: the provider numbers a new text like the deleted newest one, so its id is not above the last. */
     @Test fun aTextWithADeletedTextsIdIsNews() {
         val seen = ArrayList<String>()

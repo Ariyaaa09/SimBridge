@@ -8,6 +8,8 @@ struct Conversation: Identifiable, Hashable {
     let address: String
     let last: Sms
     let unread: Int
+    /// In the Spam folder (SpamRule).
+    var spam = false
 }
 
 struct SyncBodyV1: Encodable {
@@ -77,6 +79,18 @@ final class AppModel {
     }()
     var contactsMirrorStatus: String?
     @PerceptionIgnored private let store = SnapshotStore()
+    /// Messages › Manage Filtering.
+    var spam = AppModel.demoMode || AppModel.runningTests ? SpamChoices() : SpamChoices.load() {
+        didSet { if spam != oldValue && !AppModel.demoMode && !AppModel.runningTests { spam.save() } }
+    }
+    /// The favourites' order, by contact id (this iPhone's own: Android only knows who is starred).
+    var favouriteOrder: [Int64] = AppModel.demoMode || AppModel.runningTests ? []
+        : (UserDefaults.standard.array(forKey: "register.favourites") as? [NSNumber] ?? []).map(\.int64Value) {
+        didSet { if !AppModel.demoMode && !AppModel.runningTests { UserDefaults.standard.set(favouriteOrder.map { NSNumber(value: $0) }, forKey: "register.favourites") } }
+    }
+    @PerceptionIgnored private var adAnswers: [Int64: (body: Int, ad: Bool)] = [:]
+    @PerceptionIgnored private var restoreWait: Task<Void, Never>?
+    @PerceptionIgnored var siriNames: Int?
     /// Extensions (protocol §7, docs/EXTENDING.md): registered in `registerExtensions`; messages reach them only from
     /// the fallback of `received`, after every core type.
     @PerceptionIgnored let extensions = ExtensionRegistry(log: { LinkJournal.shared.add("ext: \($0)") })
@@ -132,7 +146,7 @@ final class AppModel {
     private(set) var contactImport: ContactImportRun?
     @PerceptionIgnored private var importTimeout: Task<Void, Never>?
     /// Conversations read while the link was down: thread → newest id read, sent on reconnect.
-    @PerceptionIgnored private var pendingRead: [Int64: Int64] = [:]
+    @PerceptionIgnored private var pendingRead: [Int64: SmsRead] = [:]
     /// Mobile data / hotspot / Bluetooth tethering on the Android phone; nil until first asked.
     var net: NetState?
     /// The switch that was just flipped and has not been confirmed yet ("data", "hotspot", "bt").
@@ -151,14 +165,14 @@ final class AppModel {
     var syncing = false
     var openThread: Int64?
     /// Scene is in the foreground (an open thread in a backgrounded app must still notify).
-    var appActive = true { didSet { if appActive != oldValue { AppEvents.shared.add(appActive ? "app active" : "app inactive") }; if appActive && !oldValue { link.appBecameActive() } } }
+    var appActive = true { didSet { if appActive != oldValue { AppEvents.shared.add(appActive ? "app active" : "app inactive") }; if appActive && !oldValue { link.appBecameActive(); sweepSmsNotifications("app active"); if linkState.isConnected { AwayAlert.shared.linkUpOnOpen() } } } }
     #if DEBUG
     /// Calls the -TetherAutoHangup debug option already scheduled to end.
     @PerceptionIgnored var autoHangupArmed = Set<String>()
     #endif
     var activeCalls: [String: CallInfo] = [:]
     /// The in-app call screen (CallKit shows system UI only for incoming calls).
-    var callScreen: CallScreen? { didSet { if oldValue?.uuid != callScreen?.uuid || oldValue?.state != callScreen?.state || oldValue?.speaker != callScreen?.speaker { calls.updateProximity() } } }
+    var callScreen: CallScreen? { didSet { if oldValue?.uuid != callScreen?.uuid || oldValue?.state != callScreen?.state || oldValue?.speaker != callScreen?.speaker { calls.updateProximity(); recordingFollowsCall() } } }
     var showCallScreen = false
     /// Calls whose audio is on another client (protocol §5.1): "On … · Move here".
     var remoteCalls: [CallInfo] = []
@@ -176,7 +190,9 @@ final class AppModel {
     @PerceptionIgnored let photos = AppModel.demoMode || AppModel.runningTests ? ContactPhotos.temporary() : ContactPhotos()
 
     private init() {
-        data = AppModel.demoMode || AppModel.runningTests ? Snapshot() : store.load()
+        var saved = AppModel.demoMode || AppModel.runningTests ? Snapshot() : store.load()
+        saved.sms = SharedThreads.split(saved.sms)   // REGISTER: one conversation per person (see SharedThreads)
+        data = saved
         link = TetherLink(store: identity, restoreID: "app.tether.central")
         extensionPort = LinkExtensionPort(link: link)
         link.delegate = LinkBridge.shared
@@ -205,6 +221,10 @@ final class AppModel {
             }
         }
     }
+    #endif
+
+    #if DEBUG
+    func injectDeleted(_ l: [DeletedSms]) { data.deleted = l }
     #endif
 
     /// Add your extension here (one line), see docs/EXTENDING.md.
@@ -242,11 +262,21 @@ final class AppModel {
             guard let last = msgs.max(by: { $0.date < $1.date }) else { return nil }
             let seen = data.readUpTo[thread] ?? 0
             let unread = msgs.filter { $0.incoming && !$0.read && $0.id > seen }.count
-            return Conversation(thread: thread, address: last.addr, last: last, unread: unread)
+            let inSpam = SpamRule.isSpam(msgs, choices: spam, known: name(for: last.addr) != nil, seen: seen, isAd: { self.isAd($0) })
+            return Conversation(thread: thread, address: last.addr, last: last, unread: unread, spam: inSpam)
         }.sorted { $0.last.date > $1.last.date }
     }
 
-    var unreadTotal: Int { conversations.reduce(0) { $0 + $1.unread } }
+    /// What the badges count: Spam does not.
+    var unreadTotal: Int { conversations.reduce(0) { $0 + ($1.spam ? 0 : $1.unread) } }
+
+    /// AdText's answer for a text, kept: the list asks for it on every change.
+    private func isAd(_ m: Sms) -> Bool {
+        if let known = adAnswers[m.id], known.body == m.body.hashValue { return known.ad }
+        let ad = AdText.isAd(m.body, from: m.addr)
+        adAnswers[m.id] = (m.body.hashValue, ad)
+        return ad
+    }
 
     func messages(thread: Int64) -> [Sms] {
         data.sms.filter { $0.thread == thread }.sorted { ($0.date, $0.id) < ($1.date, $1.id) }
@@ -254,7 +284,10 @@ final class AppModel {
 
     func thread(for address: String) -> Int64? {
         let key = PhoneNumber.matchKey(address)
-        return data.sms.last(where: { PhoneNumber.matchKey($0.addr) == key })?.thread
+        // REGISTER: the person's own conversation before their part of a bulk text (SharedThreads); a reply sent from
+        // either goes to them, and Android files it in their own thread.
+        return data.sms.last(where: { PhoneNumber.matchKey($0.addr) == key && !SharedThreads.isVirtual($0.thread) })?.thread
+            ?? data.sms.last(where: { PhoneNumber.matchKey($0.addr) == key })?.thread
     }
 
     func name(for number: String) -> String? { nameIndex[PhoneNumber.matchKey(number)] }
@@ -308,6 +341,19 @@ final class AppModel {
     func clearNotifications(thread: Int64) {
         Notifications.shared.clearSms(thread: thread)
         Notifications.shared.clearSms(ids: data.sms.filter { $0.thread == thread }.map(\.id))
+        sweepSmsNotifications("read")
+    }
+
+    /// REGISTER: text notifications stay only for texts still unread here (not read on this iPhone or the Android
+    /// phone, not deleted, not muted). Runs on every read change and whenever the app comes to the front.
+    func sweepSmsNotifications(_ why: String) {
+        var unread = Set<Int64>()
+        for m in data.sms where m.incoming && !m.read && m.id > (data.readUpTo[m.thread] ?? 0) && !isMuted(m.thread) {
+            unread.insert(m.id)
+        }
+        Notifications.shared.sweepSms(unread: unread) { shown, removed in
+            if removed > 0 { AppEvents.shared.add("notifications (\(why)): \(removed) of \(shown) text notifications removed, already read") }
+        }
     }
 
     var sims: [SimInfo] { status?.sims ?? [] }
@@ -321,14 +367,19 @@ final class AppModel {
     func markRead(thread: Int64) {
         // SimBridge: read here, so its notifications leave Notification Centre (they stayed until opened one by one).
         clearNotifications(thread: thread)
-        let newest = data.sms.filter { $0.thread == thread }.map(\.id).max() ?? 0
+        let mine = data.sms.filter { $0.thread == thread }
+        let newest = mine.map(\.id).max() ?? 0
         if (data.readUpTo[thread] ?? 0) < newest {
             data.readUpTo[thread] = newest
             // Read here means read everywhere: the Android phone and the other device follow.
             // (Placeholder ids of messages still being sent are negative and never the newest real id.)
+            // REGISTER: the texts themselves go too, so only this person's texts are marked on the Android phone
+            // (this conversation can be one person's part of a thread shared by a bulk text).
             if newest > 0 {
-                if linkState.isConnected { send(MsgType.smsRead, SmsRead(thread: thread, upTo: newest)) }
-                else { pendingRead[thread] = newest }
+                let unread = mine.filter { $0.incoming && !$0.read && $0.id > 0 }.map(\.id)
+                let r = SmsRead(thread: SharedThreads.real(thread), upTo: newest, ids: unread.isEmpty ? nil : unread)
+                if linkState.isConnected { send(MsgType.smsRead, r) }
+                else { pendingRead[thread] = r }
             }
             persist()
             Notifications.shared.updateBadge(unreadTotal + missedCount)
@@ -345,12 +396,12 @@ final class AppModel {
     }
 
     /// Texts only: missed calls keep their own badge.
-    func markAllRead() { markRead(threads: conversations.filter { $0.unread > 0 }.map(\.thread)) }
+    func markAllRead(spam: Bool = false) { markRead(threads: conversations.filter { $0.unread > 0 && $0.spam == spam }.map(\.thread)) }
 
     // MARK: delete, mute, block (the Android phone does it and tells every client)
 
     var blockLists: BlockLists { data.lists ?? BlockLists() }
-    func isMuted(_ thread: Int64) -> Bool { blockLists.muted.contains(thread) }
+    func isMuted(_ thread: Int64) -> Bool { blockLists.muted.contains(SharedThreads.real(thread)) }
     func isBlocked(_ number: String) -> Bool { blockLists.isBlocked(number) }
 
     private func requireLink() -> Bool {
@@ -361,10 +412,19 @@ final class AppModel {
 
     func deleteConversation(_ thread: Int64) {
         // A conversation that only exists here (texts still waiting to be sent) needs no phone.
-        if thread < 0 || !data.sms.contains(where: { $0.thread == thread && $0.id > 0 }) {
+        if (thread < 0 && !SharedThreads.isVirtual(thread)) || !data.sms.contains(where: { $0.thread == thread && $0.id > 0 }) {
             applyDeleted(ids: [], thread: thread); return
         }
         guard requireLink() else { return }
+        keepDeleted(data.sms.filter { $0.thread == thread })
+        if SharedThreads.isVirtual(thread) {
+            // REGISTER: one person's part of a thread shared by a bulk text: only their texts, not everyone's.
+            let ids = data.sms.filter { $0.thread == thread }.map(\.id)
+            let real = ids.filter { $0 > 0 }
+            send(MsgType.smsDelete, SmsDelete(ids: real), expectReply: true)
+            applyDeleted(ids: ids, thread: thread)
+            return
+        }
         send(MsgType.smsDelete, SmsDelete(thread: thread), expectReply: true)
         applyDeleted(ids: [], thread: thread)   // at once; the phone's answer confirms (or the next sync restores)
     }
@@ -378,16 +438,43 @@ final class AppModel {
         let real = ids.filter { $0 > 0 }
         if !real.isEmpty {
             guard requireLink() else { return }
+            let gone = Set(real)
+            keepDeleted(data.sms.filter { gone.contains($0.id) })
             send(MsgType.smsDelete, SmsDelete(ids: real), expectReply: true)
         }
         applyDeleted(ids: ids, thread: nil)
     }
 
+    /// SimBridge: texts deleted here go to Recently Deleted first (not those that were never sent).
+    private func keepDeleted(_ texts: [Sms]) {
+        let now = Int64(Date().timeIntervalSince1970 * 1000)
+        data.deleted = DeletedSms.current((data.deleted ?? []) + texts.filter { $0.id > 0 }.map { DeletedSms(sms: $0, at: now) })
+    }
+
+    /// Deleted for good: only this iPhone still had them.
+    func deleteForGood(_ ids: Set<String>) {
+        data.deleted = (data.deleted ?? []).filter { !ids.contains(SpamChoices.key($0.sms.addr)) }
+        persist()
+    }
+
+    /// An older SimBridge on the Android phone does not know sms.restore and says nothing.
+    func waitForRestore() {
+        restoreWait?.cancel()
+        restoreWait = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(25))
+            if !Task.isCancelled { self?.lastError = String(localized: "The Android phone did not answer. Update SimBridge on it too.") }
+        }
+    }
+
     private func applyDeleted(ids: [Int64], thread: Int64?) {
         let gone = Set(ids)
-        data.sms.removeAll { gone.contains($0.id) || (thread != nil && $0.thread == thread) }
+        // A thread from the Android phone takes the conversations split from it too (SharedThreads).
+        let hit: (Int64) -> Bool = { t in thread != nil && (t == thread || (!SharedThreads.isVirtual(thread!) && SharedThreads.real(t) == thread)) }
+        let threads = Set(data.sms.map(\.thread).filter(hit))
+        data.sms.removeAll { gone.contains($0.id) || hit($0.thread) }
+        data.sms = SharedThreads.split(data.sms)
         smsIndex = [:]
-        if let thread { data.readUpTo[thread] = nil; Notifications.shared.clearSms(thread: thread) }
+        for t in threads.union(thread.map { [$0] } ?? []) { data.readUpTo[t] = nil; Notifications.shared.clearSms(thread: t) }
         if !ids.isEmpty { Notifications.shared.clearSms(ids: ids) }
         persist()
         Notifications.shared.updateBadge(unreadTotal + missedCount)
@@ -418,8 +505,11 @@ final class AppModel {
         send(MsgType.listsSet, ListsSet(what: "block", num: number, on: on), expectReply: true)
     }
 
-    func setMuted(_ thread: Int64, _ on: Bool) {
+    func setMuted(_ conversation: Int64, _ on: Bool) {
         guard requireLink() else { return }
+        // A bulk text's shared thread is muted as a whole: the Android phone knows only its thread.
+        let thread = SharedThreads.real(conversation)
+        if on { Notifications.shared.clearSms(thread: conversation) }
         var l = blockLists
         l.muted.removeAll { $0 == thread }
         if on { l.muted.append(thread); Notifications.shared.clearSms(thread: thread) }
@@ -464,6 +554,8 @@ final class AppModel {
         nameIndex = n
         photoIndex = p
         pictureIndex = own
+        // Later: this also runs while the model is being made, and Siri's side asks the model.
+        DispatchQueue.main.async { MainActor.assumeIsolatedCompat { AppModel.shared.tellSiri() } }
     }
 
     /// Every control message this app sends goes out here (the call controller's too); returns the request id.
@@ -492,6 +584,7 @@ final class AppModel {
         smsIndex = [:]; pendingSms = [:]; incrementalSync = false
         net = nil; netPending = nil; ussdResult = nil; ussdPending = false; finding = false; phoneToolError = nil
         ussdLines = []; ussdSessionOpen = false; showUssd = false
+        spam = SpamChoices(); adAnswers = [:]; favouriteOrder = []; restoreWait?.cancel()
         lastError = nil; selftest = nil; syncing = false; openThread = nil
         importTimeout?.cancel(); contactImport = nil
         extensions.linkDown(); extensionPort.isUp = false; extensionLine = nil
@@ -531,12 +624,12 @@ final class AppModel {
                                            client: ClientHello(kind: Platform.kind, name: Platform.clientName),
                                            caps: extensions.caps.isEmpty ? nil : extensions.caps))
         // Conversations read while out of reach.
-        for (thread, upTo) in pendingRead { send(MsgType.smsRead, SmsRead(thread: thread, upTo: upTo)) }
+        for (_, r) in pendingRead { send(MsgType.smsRead, r) }
         pendingRead.removeAll()
         // Once: everything read on this device before read state was shared with the Android phone.
         if !UserDefaults.standard.bool(forKey: "readStateBackfilled") {
             UserDefaults.standard.set(true, forKey: "readStateBackfilled")
-            for (thread, upTo) in data.readUpTo where upTo > 0 { send(MsgType.smsRead, SmsRead(thread: thread, upTo: upTo)) }
+            for (thread, upTo) in data.readUpTo where upTo > 0 && thread >= 0 { send(MsgType.smsRead, SmsRead(thread: thread, upTo: upTo)) }
         }
     }
 
@@ -649,7 +742,12 @@ final class AppModel {
         send(MsgType.contactStar, ContactStar(id: id, on: on), expectReply: true)
     }
 
-    var favourites: [Contact] { data.contacts.filter(\.starred) }
+    /// In the order chosen in Edit Favourites; one added since then comes last.
+    var favourites: [Contact] {
+        let place = Dictionary(favouriteOrder.enumerated().map { ($1, $0) }, uniquingKeysWith: { a, _ in a })
+        return data.contacts.filter(\.starred).enumerated()
+            .sorted { (place[$0.element.id] ?? Int.max, $0.offset) < (place[$1.element.id] ?? Int.max, $1.offset) }.map(\.element)
+    }
 
     /// Chooses which SIM carries mobile data on the Android phone.
     func setDataSim(_ sub: Int) {
@@ -891,10 +989,20 @@ final class AppModel {
             case MsgType.smsRead:
                 // Read on the other device (or re-announced): clear the unread marks here too.
                 let r = try Control.body(SmsRead.self, from: payload)
-                if (data.readUpTo[r.thread] ?? 0) < r.upTo {
-                    data.readUpTo[r.thread] = r.upTo
+                // REGISTER: by the texts named (one person's part of a shared thread), else the whole Android thread
+                // with every conversation split from it.
+                let named = Set(r.ids ?? [])
+                let targets = Set(data.sms.filter { named.isEmpty ? SharedThreads.real($0.thread) == r.thread : named.contains($0.id) }.map(\.thread))
+                var changed = false
+                for t in targets.isEmpty ? [r.thread] : Array(targets) where (data.readUpTo[t] ?? 0) < r.upTo {
+                    let upTo = named.isEmpty ? r.upTo : (data.sms.filter { $0.thread == t && named.contains($0.id) }.map(\.id).max() ?? 0)
+                    guard upTo > (data.readUpTo[t] ?? 0) else { continue }
+                    data.readUpTo[t] = upTo
+                    clearNotifications(thread: t)
+                    changed = true
+                }
+                if changed {
                     persist()
-                    clearNotifications(thread: r.thread)
                     Notifications.shared.updateBadge(unreadTotal + missedCount)
                 }
             case MsgType.smsUnread:
@@ -909,10 +1017,17 @@ final class AppModel {
                     persist()
                     Notifications.shared.updateBadge(unreadTotal + missedCount)
                 }
+                // Even with nothing new here (already read on this iPhone), a notification may still be up.
+                sweepSmsNotifications("read on the Android phone")
             case MsgType.smsDeleted:
                 let d = try Control.body(SmsDeleted.self, from: payload)
                 if d.ok { applyDeleted(ids: d.ids, thread: d.thread) }
                 else { lastError = String(localized: "Not deleted") + (d.err.map { ": \($0)" } ?? ""); requestSync(full: true) }
+            case MsgType.smsRestored:
+                let r = try Control.body(SmsRestored.self, from: payload)
+                restoreWait?.cancel(); restoreWait = nil
+                if !r.items.isEmpty { merge(sms: r.items, notify: false) }
+                if !r.ok { lastError = r.err ?? String(localized: "The messages could not be recovered.") }
             case MsgType.callsDeleted:
                 let d = try Control.body(CallsDeleted.self, from: payload)
                 if d.ok {
@@ -926,6 +1041,8 @@ final class AppModel {
                 let l = try Control.body(BlockLists.self, from: payload)
                 if let err = l.err { lastError = err }
                 data.lists = l
+                let muted = Set(l.muted)
+                for t in Set(data.sms.map(\.thread)) where muted.contains(SharedThreads.real(t)) { Notifications.shared.clearSms(thread: t) }
                 for t in l.muted { Notifications.shared.clearSms(thread: t) }
                 persist()
             case MsgType.syncIds:
@@ -1081,22 +1198,27 @@ final class AppModel {
         guard !sms.isEmpty else { return }
         var arr = data.sms
         if smsIndex.count != arr.count { smsIndex = Dictionary(arr.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { a, _ in a }) }
-        var fresh: [Sms] = []
+        var fresh: [Int64] = []
         for m in sms {
             if let i = smsIndex[m.id] {
                 // SimBridge: Android gives a deleted newest text's id to the next one: that one is news too.
                 let old = arr[i]
-                if m.incoming, m.date > old.date, m.body != old.body || m.addr != old.addr { fresh.append(m) }
+                if m.incoming, m.date > old.date, m.body != old.body || m.addr != old.addr { fresh.append(m.id) }
                 arr[i] = m
-            } else { smsIndex[m.id] = arr.count; arr.append(m); fresh.append(m) }
+            } else { smsIndex[m.id] = arr.count; arr.append(m); fresh.append(m.id) }
         }
-        // Likewise: "read up to that id" was said of the deleted text.
-        for m in fresh where m.incoming && !m.read && (data.readUpTo[m.thread] ?? 0) >= m.id { data.readUpTo[m.thread] = m.id - 1 }
+        // REGISTER: a bulk text's thread, one conversation per person (same order, so smsIndex still holds).
+        arr = SharedThreads.split(arr)
+        let freshIds = Set(fresh)
+        let freshSms = arr.filter { freshIds.contains($0.id) }
+        // SimBridge: "read up to that id" was said of the deleted text whose id this one has.
+        for m in freshSms where m.incoming && !m.read && (data.readUpTo[m.thread] ?? 0) >= m.id { data.readUpTo[m.thread] = m.id - 1 }
         // Drop local placeholders (negative ids) that the provider has now confirmed (same address + body).
         if arr.contains(where: { $0.id < 0 }) {
             // A provider row confirms a placeholder only if it was written after the placeholder (minus clock skew),
             // so an old identical text ("Ok") in history does not swallow a new one.
-            let outgoing = sms.filter { !$0.incoming }
+            let given = Set(sms.map(\.id))
+            let outgoing = arr.filter { $0.id > 0 && given.contains($0.id) && !$0.incoming }
             if !outgoing.isEmpty {
                 arr.removeAll { p in
                     guard p.id < 0, let real = outgoing.first(where: { $0.date >= p.date - 120_000 && PhoneNumber.matchKey($0.addr) == PhoneNumber.matchKey(p.addr) && $0.body == p.body }) else { return false }
@@ -1108,21 +1230,29 @@ final class AppModel {
             }
         }
         data.sms = arr
+        // SimBridge: what is here again (recovered, or a refused deletion) is not "deleted" any more.
+        if let bin = data.deleted, !bin.isEmpty {
+            let dates = Set(sms.map(\.date))
+            data.deleted = DeletedSms.current(bin.filter { d in !dates.contains(d.sms.date) || !sms.contains(where: d.isSame) })
+        }
         if smsIndex.isEmpty { smsIndex = Dictionary(arr.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { a, _ in a }) }
         if remember {
             // Texts only (textSim): a call keeps the SIM picked in the conversation (threadSim), as SIM for calls says.
             var texts = data.textSim ?? [:]
-            for m in fresh.sorted(by: { $0.date < $1.date }) where m.incoming {
+            for m in freshSms.sorted(by: { $0.date < $1.date }) where m.incoming {
                 let key = PhoneNumber.matchKey(m.addr)
                 if let s = m.sub, s >= 0, !key.isEmpty { texts[key] = s }
             }
             data.textSim = texts
         }
         persist()
+        // REGISTER: texts given again (a sync) can come back read: their notifications go.
+        if fresh.count < sms.count { sweepSmsNotifications("sync") }
         if notify {
             // Only texts that are still unread and recent: a reconnect must not replay old or already-read ones.
             let recent = Self.newsSince()
-            for m in fresh where m.incoming && !m.read && m.date > recent && !(appActive && openThread == m.thread) && !isMuted(m.thread) && !isBlocked(m.addr) {
+            let inSpam = Set(conversations.filter(\.spam).map(\.thread))
+            for m in freshSms where SpamRule.isTold(m, spam: inSpam.contains(m.thread), isAd: isAd(m)) && m.incoming && !m.read && m.date > recent && !(appActive && openThread == m.thread) && !isMuted(m.thread) && !isBlocked(m.addr) {
                 Notifications.shared.showSms(m, from: displayName(m.addr), photo: photo(for: m.addr), sim: simName(m.sub))
             }
             Notifications.shared.updateBadge(unreadTotal + missedCount)

@@ -1,0 +1,23 @@
+{
+  "t": "sms.restore",
+  "dir": "client-to-phone",
+  "variants": {
+    "full": {
+      "items": [
+        {
+          "addr": "+10000000001",
+          "body": "See you at 6",
+          "date": 1763800000000,
+          "box": 1,
+          "sub": 2
+        },
+        {
+          "addr": "+10000000001",
+          "body": "OK",
+          "date": 1763800060000,
+          "box": 2
+        }
+      ]
+    }
+  }
+}

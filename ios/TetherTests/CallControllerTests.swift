@@ -108,13 +108,13 @@ final class CallControllerTests: XCTestCase {
         XCTAssertNil(m.audio.endTone)
     }
 
-    /// Calls are in the Phone app's Recents unless the owner switched that off (as a SIM's calls are; 2026-12-01).
+    /// SimBridge: calls are in the Phone app's Recents only when the owner switched that on.
     func testCallsInPhoneRecentsByDefault() {
         let d = UserDefaults.standard, key = CallController.phoneRecentsKey
         let saved = d.object(forKey: key)
         defer { if let saved { d.set(saved, forKey: key) } else { d.removeObject(forKey: key) } }
         d.removeObject(forKey: key)
-        XCTAssertTrue(CallController.callsInPhoneRecents, "on when never set")
+        XCTAssertFalse(CallController.callsInPhoneRecents, "off when never set")
         d.set(false, forKey: key)
         XCTAssertFalse(CallController.callsInPhoneRecents, "an owner's off is kept")
         m.calls.applyRecentsSetting()

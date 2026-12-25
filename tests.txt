@@ -1,0 +1,8 @@
+	 Executed 6 tests, with 0 failures (0 unexpected) in 0.156 (0.159) seconds
+	 Executed 9 tests, with 0 failures (0 unexpected) in 0.616 (0.621) seconds
+	 Executed 10 tests, with 0 failures (0 unexpected) in 1.395 (1.398) seconds
+	 Executed 9 tests, with 0 failures (0 unexpected) in 0.280 (0.419) seconds
+	 Executed 4 tests, with 0 failures (0 unexpected) in 0.036 (0.037) seconds
+	 Executed 1 test, with 0 failures (0 unexpected) in 0.001 (0.002) seconds
+	 Executed 230 tests, with 0 failures (0 unexpected) in 266.801 (267.540) seconds
+	 Executed 230 tests, with 0 failures (0 unexpected) in 266.801 (267.542) seconds

@@ -1,0 +1,53 @@
+2026-12-25 23:39:29.831431+0000 TetherUITests-Runner[32328:90375] [General] Failed to send CA Event for app launch measurements for ca_event_type: 0 event_name: com.apple.app_launch_measurement.FirstFramePresentationMetric
+2026-12-25 23:39:32.004659+0000 TetherUITests-Runner[32328:90372] [General] Failed to send CA Event for app launch measurements for ca_event_type: 1 event_name: com.apple.app_launch_measurement.ExtendedLaunchMetrics
+Test Case '-[TetherUITests.CallScreenUITests testActiveCallShowsItsButtons]' started.
+Test Case '-[TetherUITests.CallScreenUITests testActiveCallShowsItsButtons]' passed (30.549 seconds).
+Test Case '-[TetherUITests.CallScreenUITests testAudioMenuWithHeadsetAndCar]' started.
+Test Case '-[TetherUITests.CallScreenUITests testAudioMenuWithHeadsetAndCar]' passed (12.693 seconds).
+Test Case '-[TetherUITests.CallScreenUITests testBusyCall]' started.
+Test Case '-[TetherUITests.CallScreenUITests testBusyCall]' passed (12.019 seconds).
+Test Case '-[TetherUITests.CallScreenUITests testCallFailed]' started.
+Test Case '-[TetherUITests.CallScreenUITests testCallFailed]' passed (8.990 seconds).
+Test Case '-[TetherUITests.CallScreenUITests testCallKeypadTypesDigitsAndHides]' started.
+Test Case '-[TetherUITests.CallScreenUITests testCallKeypadTypesDigitsAndHides]' passed (18.765 seconds).
+Test Case '-[TetherUITests.CallScreenUITests testContactsButtonOpensContacts]' started.
+Test Case '-[TetherUITests.CallScreenUITests testContactsButtonOpensContacts]' passed (15.557 seconds).
+Test Case '-[TetherUITests.CallScreenUITests testDialingCallHoldIsOff]' started.
+Test Case '-[TetherUITests.CallScreenUITests testDialingCallHoldIsOff]' passed (8.388 seconds).
+Test Case '-[TetherUITests.CallScreenUITests testEndClosesTheCallScreen]' started.
+Test Case '-[TetherUITests.CallScreenUITests testEndClosesTheCallScreen]' passed (10.113 seconds).
+Test Case '-[TetherUITests.CallScreenUITests testHideCallScreenThenReturnToCall]' started.
+Test Case '-[TetherUITests.CallScreenUITests testHideCallScreenThenReturnToCall]' passed (12.095 seconds).
+Test Case '-[TetherUITests.CallScreenUITests testMenusLeaveTheButtonsAsTheyWere]' started.
+Test Case '-[TetherUITests.CallScreenUITests testMenusLeaveTheButtonsAsTheyWere]' passed (39.290 seconds).
+Test Case '-[TetherUITests.CallScreenUITests testNoCallAudioNotice]' started.
+Test Case '-[TetherUITests.CallScreenUITests testNoCallAudioNotice]' passed (9.431 seconds).
+Test Case '-[TetherUITests.CallScreenUITests testSpeakerAndMuteCanBeTapped]' started.
+Test Case '-[TetherUITests.CallScreenUITests testSpeakerAndMuteCanBeTapped]' passed (13.467 seconds).
+	 Executed 12 tests, with 0 failures (0 unexpected) in 191.356 (191.368) seconds
+Test Case '-[TetherUITests.FoldersUITests testDraftsFilter]' started.
+Test Case '-[TetherUITests.FoldersUITests testDraftsFilter]' passed (17.883 seconds).
+Test Case '-[TetherUITests.FoldersUITests testFavouritesOnCalls]' started.
+Test Case '-[TetherUITests.FoldersUITests testFavouritesOnCalls]' passed (62.161 seconds).
+Test Case '-[TetherUITests.FoldersUITests testRecentlyDeleted]' started.
+Test Case '-[TetherUITests.FoldersUITests testRecentlyDeleted]' passed (38.184 seconds).
+Test Case '-[TetherUITests.FoldersUITests testRecordingACall]' started.
+Test Case '-[TetherUITests.FoldersUITests testRecordingACall]' passed (27.379 seconds).
+Test Case '-[TetherUITests.FoldersUITests testRecordingsList]' started.
+Test Case '-[TetherUITests.FoldersUITests testRecordingsList]' passed (21.815 seconds).
+Test Case '-[TetherUITests.FoldersUITests testSpamFolder]' started.
+Test Case '-[TetherUITests.FoldersUITests testSpamFolder]' passed (48.763 seconds).
+	 Executed 6 tests, with 0 failures (0 unexpected) in 216.185 (216.190) seconds
+Test Case '-[TetherUITests.PosterUITests testDoneShowsItInACall]' started.
+Test Case '-[TetherUITests.PosterUITests testDoneShowsItInACall]' passed (27.049 seconds).
+Test Case '-[TetherUITests.PosterUITests testEveryStyleBySwiping]' started.
+Test Case '-[TetherUITests.PosterUITests testEveryStyleBySwiping]' passed (112.750 seconds).
+Test Case '-[TetherUITests.PosterUITests testFontAndColor]' started.
+Test Case '-[TetherUITests.PosterUITests testFontAndColor]' passed (43.810 seconds).
+Test Case '-[TetherUITests.PosterUITests testTheMenuAndSolidBackground]' started.
+Test Case '-[TetherUITests.PosterUITests testTheMenuAndSolidBackground]' passed (62.796 seconds).
+Test Case '-[TetherUITests.PosterUITests testThePosterInACall]' started.
+Test Case '-[TetherUITests.PosterUITests testThePosterInACall]' passed (33.138 seconds).
+	 Executed 5 tests, with 0 failures (0 unexpected) in 279.545 (279.550) seconds
+	 Executed 23 tests, with 0 failures (0 unexpected) in 687.086 (687.111) seconds
+	 Executed 23 tests, with 0 failures (0 unexpected) in 687.086 (687.114) seconds

@@ -154,6 +154,13 @@ extension AppModel {
             if let tone: CallEndTone = args.contains("-TetherDemoBusy") ? .busy : args.contains("-TetherDemoCallFailed") ? .congestion : nil {
                 callScreen?.state = "ended"; callScreen?.incoming = false; callScreen?.connectedAt = nil; callScreen?.endTone = tone
             }
+            if args.contains("-TetherDemoRoutes") {   // the audio menu with a headset and a car (no Bluetooth in the simulator)
+                callScreen?.routes = AudioRoutes.options(inputs: [
+                    RoutePort(type: "BluetoothHFP", uid: "00:11:22:33:44:55-tsco", name: "Headset"),
+                    RoutePort(type: "CarAudio", uid: "00:11:22:33:44:66-car", name: "Car")])
+                callScreen?.route = .bluetooth
+                callScreen?.selectedRoute = "00:11:22:33:44:55-tsco"
+            }
             showCallScreen = !args.contains("-TetherDemoBanner")
             let demoCall = callScreen
             if showCallScreen {   // a slow Simulator: as a real call does, once the app is up
@@ -164,13 +171,6 @@ extension AppModel {
                     self.showCallScreen = true
                     DispatchQueue.main.asyncAfter(deadline: .now() + 10) { NSLog("[demo] call %d shown %d", self.callScreen != nil ? 1 : 0, self.showCallScreen ? 1 : 0) }
                 }
-            }
-            if args.contains("-TetherDemoRoutes") {   // the audio menu with a headset and a car (no Bluetooth in the simulator)
-                callScreen?.routes = AudioRoutes.options(inputs: [
-                    RoutePort(type: "BluetoothHFP", uid: "00:11:22:33:44:55-tsco", name: "Headset"),
-                    RoutePort(type: "CarAudio", uid: "00:11:22:33:44:66-car", name: "Car")])
-                callScreen?.route = .bluetooth
-                callScreen?.selectedRoute = "00:11:22:33:44:55-tsco"
             }
         }
     }

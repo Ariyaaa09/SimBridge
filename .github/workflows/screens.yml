@@ -32,6 +32,13 @@ jobs:
             build-for-testing -quiet > log.txt 2>&1 || {
               grep -E 'error:' log.txt | sort -u | sed "s#$PWD/##" | head -40 | while read -r l; do echo "::error::$l"; done; exit 1; }
           test -f build/Build/Products/Debug-iphonesimulator/Tether.app/Tether
+      - name: Build the UI tests
+        working-directory: ios
+        run: |
+          xcodebuild -project Tether.xcodeproj -scheme TetherUI -configuration Debug -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build -skipMacroValidation CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS=$(uname -m) \
+            build-for-testing -quiet > log2.txt 2>&1 || {
+              grep -E 'error:' log2.txt | sort -u | sed "s#$PWD/##" | head -40 | while read -r l; do echo "::error::$l"; done; exit 1; }
       - name: Pictures
         run: |
           dev=$(xcrun simctl list devices available | grep -E 'iPhone [0-9]+ Pro Max \(' | tail -1 | grep -oE '[0-9A-F-]{36}')
@@ -52,9 +59,6 @@ jobs:
             sleep ${wait:-25}; xcrun simctl io "$dev" screenshot "out/$n.png"; }
           shot warmup -TetherDemoRecents
           wait=40   # a slow Simulator needs its time
-          shot lock -TetherDemoLock
-          shot lock-call -TetherDemoLock -TetherDemoCall
-          shot settings -TetherDemoWake
           shot calls-card -TetherDemoRecents -TetherDemoCard
           shot call -TetherDemoCall
           shot call-audio -TetherDemoCall -TetherDemoRoutes
@@ -65,18 +69,20 @@ jobs:
           dev=$(xcrun simctl list devices available | grep -E 'iPhone [0-9]+ Pro Max \(' | tail -1 | grep -oE '[0-9A-F-]{36}')
           xcodebuild -project Tether.xcodeproj -scheme Tether -destination "id=$dev" -derivedDataPath build -skipMacroValidation \
             CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS=$(uname -m) test-without-building -only-testing:TetherTests/ContactPhotosTests -only-testing:TetherTests/ContactsMirrorTests -only-testing:TetherTests/NewsTests -only-testing:TetherTests/AppModelReceivedTests 2>&1 \
-            | grep -E "error:|Test Case|Executed|\*\*" | tail -40 | tee ../out/tests.txt
+            | grep -E "error:|Test Case|Executed|\*\*" > all.txt || true
+          { grep -E "error:|' failed" all.txt || true; tail -8 all.txt; } | tee ../out/tests.txt
       - name: The call screen's buttons, used
         run: |
           dev=$(xcrun simctl list devices available | grep -E 'iPhone [0-9]+ Pro Max \(' | tail -1 | grep -oE '[0-9A-F-]{36}')
           ( while true; do sleep 0.3; xcrun simctl io "$dev" screenshot --type=jpeg "out/live $(date +%H%M%S).jpg" >/dev/null 2>&1; done ) & live=$!
           cd ios; mkdir -p "$PWD/../out"
-          TEST_RUNNER_SHOTS="$(cd ../out && pwd)" xcodebuild -project Tether.xcodeproj -scheme Tether -destination "id=$dev" -derivedDataPath build -skipMacroValidation \
+          TEST_RUNNER_SHOTS="$(cd ../out && pwd)" xcodebuild -project Tether.xcodeproj -scheme TetherUI -destination "id=$dev" -derivedDataPath build -skipMacroValidation \
             CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS=$(uname -m) test-without-building -only-testing:TetherUITests/CallScreenUITests 2>&1 \
             | grep -E "error:|Test Case|Executed|\*\*" | tail -60 | tee ../out/uitests.txt
           kill $live
           grep -q 'with 0 failures' ../out/uitests.txt
       - name: Tests of what was added here
+        if: always()
         run: |
           set -o pipefail
           cd ios/TetherCore && swift test --filter 'WakeBeaconTests|PersonPictureTests|AudioRoute' 2>&1 | tail -25
@@ -86,6 +92,7 @@ jobs:
       - name: Pictures to the screens branch
         if: always()
         run: |
-          cd out && git init -q -b screens && git add -A
+          b=screens${{ github.event.inputs.mac && format('-{0}', github.event.inputs.mac) || '' }}
+          cd out && git init -q -b $b && git add -A
           git -c user.name=ci -c user.email=ci@localhost commit -qm "Screens of $GITHUB_SHA"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" screens
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" $b

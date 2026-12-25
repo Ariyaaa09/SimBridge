@@ -40,7 +40,7 @@ jobs:
             build-for-testing -quiet > log2.txt 2>&1 || {
               grep -E 'error:' log2.txt | sort -u | sed "s#$PWD/##" | head -40 | while read -r l; do echo "::error::$l"; done; exit 1; }
       - name: The owner's phone in the Simulator
-        timeout-minutes: 12
+        timeout-minutes: 20
         run: |
           dev=$(xcrun simctl list devices available | grep -E 'iPhone [0-9]+ Pro Max \(' | tail -1 | grep -oE '[0-9A-F-]{36}')
           # The owner's phone: a Pro Max, dark, with Bold Text on and the text size one step up.
@@ -50,17 +50,11 @@ jobs:
           xcrun simctl shutdown "$dev"; xcrun simctl boot "$dev"; xcrun simctl bootstatus "$dev" -b
           xcrun simctl ui "$dev" content_size extra-large
           echo "dev=$dev" >> "$GITHUB_ENV"
-      - name: The call screen's buttons, used
-        timeout-minutes: 18
-        run: |
-          mkdir -p out
-          ( while true; do sleep 0.3; xcrun simctl io "$dev" screenshot --type=jpeg "out/live $(date +%H%M%S).jpg" >/dev/null 2>&1; done ) & live=$!
-          cd ios; mkdir -p "$PWD/../out"
-          TEST_RUNNER_SHOTS="$(cd ../out && pwd)" xcodebuild -project Tether.xcodeproj -scheme TetherUI -destination "id=$dev" -derivedDataPath build -skipMacroValidation \
-            CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS=$(uname -m) test-without-building -only-testing:TetherUITests/CallScreenUITests 2>&1 \
-            | grep -E "error:|Test Case|Executed|\*\*" | tail -60 | tee ../out/uitests.txt
-          kill $live
-          grep -q 'with 0 failures' ../out/uitests.txt
+          # The first start of an app takes a slow Simulator minutes; without it the test runner gives up waiting.
+          app=ios/build/Build/Products/Debug-iphonesimulator/Tether.app
+          xcrun simctl install "$dev" $app
+          xcrun simctl launch "$dev" "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' $app/Info.plist)" -TetherDemo -TetherDemoQuiet
+          sleep 75; xcrun simctl io "$dev" screenshot /tmp/warm.png
       - name: Unit tests of the photos and the copied contacts
         timeout-minutes: 12
         if: always()
@@ -68,9 +62,21 @@ jobs:
         run: |
           mkdir -p ../out
           xcodebuild -project Tether.xcodeproj -scheme Tether -destination "id=$dev" -derivedDataPath build -skipMacroValidation \
-            CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS=$(uname -m) test-without-building -only-testing:TetherTests/ContactPhotosTests -only-testing:TetherTests/ContactsMirrorTests -only-testing:TetherTests/NewsTests -only-testing:TetherTests/AppModelReceivedTests 2>&1 \
-            | grep -E "error:|Test Case|Executed|\*\*" > all.txt || true
-          { grep -E "error:|' failed" all.txt || true; tail -8 all.txt; } | tee ../out/tests.txt
+            CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS=$(uname -m) test-without-building -only-testing:TetherTests/ContactPhotosTests -only-testing:TetherTests/ContactsMirrorTests -only-testing:TetherTests/NewsTests -only-testing:TetherTests/AppModelReceivedTests > all.txt 2>&1 || true
+          { grep -E "error:|' failed" all.txt || true; grep -E "Executed|Failed|Timed" all.txt | tail -8; } | cut -c1-500 | tee ../out/tests.txt
+      - name: The call screen's buttons, used
+        if: always()
+        timeout-minutes: 30
+        working-directory: ios
+        run: |
+          mkdir -p ../out
+          for i in 1 2; do
+            TEST_RUNNER_SHOTS="$(cd ../out && pwd)" xcodebuild -project Tether.xcodeproj -scheme TetherUI -destination "id=$dev" -derivedDataPath build -skipMacroValidation \
+              CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS=$(uname -m) test-without-building -only-testing:TetherUITests/CallScreenUITests > ui$i.txt 2>&1 || true
+            grep -E "error|Test Case|Executed|Failed|Timed|[Tt]imeout" ui$i.txt | cut -c1-400 | tail -60 | tee ../out/uitests.txt
+            grep -q 'Test Case' ui$i.txt && break
+          done
+          grep -q 'with 0 failures' ../out/uitests.txt
       - name: Tests of what was added here
         if: always()
         run: |

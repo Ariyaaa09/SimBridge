@@ -1,0 +1,6 @@
+2026-12-25 19:08:02.712 xcodebuild[4720:17242] Writing error result bundle to /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/ResultBundle_2026-25-12_19-08-0002.xcresult
+xcodebuild: error: missing value for key 'id' of option 'Destination'
+    -destination-timeout TIMEOUT                             wait for TIMEOUT seconds while searching for the destination device
+    -quiet                                                   do not print any output except for warnings and errors
+    -test-timeouts-enabled YES|NO                            enable or disable test timeout behavior
+    -default-test-execution-time-allowance SECONDS           the default execution time an individual test is given to execute, if test timeouts are enabled

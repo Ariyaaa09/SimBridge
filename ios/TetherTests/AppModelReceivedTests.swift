@@ -233,7 +233,7 @@ final class AppModelReceivedTests: XCTestCase {
     func testStatusFullFields() {
         feed(m, wireJSON(MsgType.status, #"{"device":"A","battery":10,"charging":true,"sims":[{"slot":0,"sub":3,"name":"Line A","carrier":"C","signal":3,"net":"LTE","service":"in","roaming":false,"country":"us"},{"slot":1,"sub":2,"name":"","carrier":"D","signal":0,"service":"out"}],"defaultSub":3,"dialer":true,"helper":{"state":"running","method":"intercept","up":true,"down":true,"silent":"full"},"wifi":true,"adbWifi":true,"clients":[{"name":"iPhone","kind":"iphone","self":true}],"tools":{"ussd":true,"find":false},"ringer":"vibrate","dnd":true,"future":1}"#))
         XCTAssertEqual(m.sims.count, 2)
-        XCTAssertEqual(m.simName(3), "Line A")
+        XCTAssertEqual(m.simName(3), "LINE A", "shown in capitals, as in Phone")
         XCTAssertEqual(m.simName(2), "SIM 2", "an unnamed SIM is called by its slot")
         XCTAssertFalse(m.sims[1].hasService)
         XCTAssertEqual(m.status?.tools?.ussd, true)

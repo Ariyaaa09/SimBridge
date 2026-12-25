@@ -7,10 +7,11 @@ on:
   workflow_dispatch:
     inputs:
       mac: { description: "Mac", default: "macos-26" }
+      only: { description: "One UI test class, nothing else", default: "" }
 permissions:
   contents: write   # the pictures go to the "screens" branch
 concurrency:
-  group: screens-${{ github.event.inputs.mac }}
+  group: screens-${{ github.event.inputs.mac }}-${{ github.event.inputs.only }}
   cancel-in-progress: true
 jobs:
   screens:
@@ -46,22 +47,23 @@ jobs:
           dev=$(xcrun simctl list devices available | grep -E 'iPhone [0-9]+ Pro Max \(' | tail -1 | grep -oE '[0-9A-F-]{36}')
           # The owner's phone: a Pro Max, dark, with Bold Text on and the text size one step up.
           max() { perl -e 'alarm shift; exec @ARGV' "$@"; }   # simctl hangs at times
+          echo "dev=$dev" >> "$GITHUB_ENV"
           for i in 1 2 3; do
             max 60 xcrun simctl boot "$dev" || true
             max 420 xcrun simctl bootstatus "$dev" -b > /dev/null && break
             echo "start $i did not finish"; max 60 xcrun simctl shutdown "$dev" || true; killall -9 com.apple.CoreSimulator.CoreSimulatorService || true; sleep 5
           done
-          max 60 xcrun simctl ui "$dev" appearance dark
-          max 60 xcrun simctl ui "$dev" content_size extra-large
-          echo "dev=$dev" >> "$GITHUB_ENV"
+          for set in "appearance dark" "content_size extra-large"; do
+            for i in 1 2 3; do max 150 xcrun simctl ui "$dev" $set && break; sleep 5; done
+          done
           # The first start of an app takes a slow Simulator minutes; without it the test runner gives up waiting.
           app=ios/build/Build/Products/Debug-iphonesimulator/Tether.app
-          max 240 xcrun simctl install "$dev" $app
-          max 240 xcrun simctl launch "$dev" "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' $app/Info.plist)" -TetherDemo -TetherDemoQuiet
+          max 240 xcrun simctl install "$dev" $app || true
+          max 240 xcrun simctl launch "$dev" "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' $app/Info.plist)" -TetherDemo -TetherDemoQuiet || true
           sleep 60
       - name: Unit tests
         timeout-minutes: 20
-        if: always()
+        if: always() && !github.event.inputs.only
         working-directory: ios
         run: |
           mkdir -p ../out
@@ -76,21 +78,51 @@ jobs:
           mkdir -p ../out
           for i in 1 2; do
             TEST_RUNNER_SHOTS="$(cd ../out && pwd)" xcodebuild -project Tether.xcodeproj -scheme TetherUI -destination "id=$dev" -derivedDataPath build -skipMacroValidation \
-              CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS=$(uname -m) test-without-building -only-testing:TetherUITests/FoldersUITests -only-testing:TetherUITests/CallScreenUITests > ui$i.txt 2>&1 || true
+              CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS=$(uname -m) test-without-building ${{ github.event.inputs.only && format('-only-testing:TetherUITests/{0}', github.event.inputs.only) || '-only-testing:TetherUITests/PosterUITests -only-testing:TetherUITests/FoldersUITests -only-testing:TetherUITests/CallScreenUITests' }} > ui$i.txt 2>&1 || true
             grep -E "error|Test Case|Executed|Failed|Timed|[Tt]imeout" ui$i.txt | grep -v IDELaunchParameters | cut -c1-400 | tail -60 | tee ../out/uitests.txt
             grep -q 'Test Case' ui$i.txt && break
           done
-          grep -q 'with 0 failures' ../out/uitests.txt
+          grep Executed ../out/uitests.txt | tail -1 | grep -q 'with 0 failures'   # the last line counts all of them
+      # The Simulator cannot lift a subject out of a photo; this Mac may. The same calls as PersonCut.find, on the
+      # animals macOS brings along: is the outline the right way up, and where the animal is?
+      - name: Subjects of real photos
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 6
+        run: |
+          mkdir -p out && cat > /tmp/subject.swift <<'SWIFT'
+          import CoreImage
+          import Foundation
+          import Vision
+          let p3 = CGColorSpace(name: CGColorSpace.displayP3)!, ctx = CIContext(options: [.workingColorSpace: p3])
+          for (n, path) in CommandLine.arguments.dropFirst().enumerated() {
+              guard let image = CIImage(contentsOf: URL(fileURLWithPath: path)), let cg = ctx.createCGImage(image, from: image.extent) else { print("cannot open", path); continue }
+              let handler = VNImageRequestHandler(cgImage: cg), r = VNGenerateForegroundInstanceMaskRequest()
+              do {
+                  try handler.perform([r])
+                  guard let o = r.results?.first else { print("nothing in", path); continue }
+                  let b = try o.generateScaledMaskForImage(forInstances: o.allInstances, from: handler)
+                  let m = CIImage(cvPixelBuffer: b, options: [.colorSpace: NSNull()]), blue = CIImage(color: CIColor(red: 0.2, green: 0.6, blue: 0.9)).cropped(to: m.extent)
+                  let done = CIImage(cgImage: cg).applyingFilter("CIBlendWithRedMask", parameters: [kCIInputBackgroundImageKey: blue, kCIInputMaskImageKey: m])
+                  let label = CVPixelBufferGetPixelFormatType(o.instanceMask) == kCVPixelFormatType_OneComponent8
+                  print(path, cg.width, cg.height, "mask", CVPixelBufferGetWidth(b), CVPixelBufferGetHeight(b), "float", CVPixelBufferGetPixelFormatType(b) == kCVPixelFormatType_OneComponent32Float, "labels8", label, "subjects", o.allInstances.count)
+                  try ctx.writePNGRepresentation(of: done, to: URL(fileURLWithPath: "out/subject-\(n).png"), format: .RGBA8, colorSpace: p3)
+              } catch { print("failed", path, error) }
+          }
+          SWIFT
+          find "$HOME/Library/Developer/CoreSimulator/Devices/$dev/data/Media/DCIM" -type f \( -iname '*.jpg' -o -iname '*.heic' \) 2>/dev/null | head -6 > /tmp/pics; cat /tmp/pics
+          tr '\n' '\0' < /tmp/pics | xargs -0 swift /tmp/subject.swift 2>&1 | tail -12 | tee out/subjects.txt
+          for f in out/subject-*.png; do sips -Z 700 "$f" > /dev/null || true; done
       - name: Tests of what was added here
         if: always()
         run: |
           set -o pipefail
-          cd ios/TetherCore && swift test --filter 'WakeBeaconTests|PersonPictureTests|AudioRoute|AdText|RecordingMix|SharedThreads|Contract' 2>&1 | tail -25
+          cd ios/TetherCore && swift test --filter 'WakeBeaconTests|PersonPictureTests|AudioRoute|AdText|RecordingMix|PosterDesign|SharedThreads|Contract' 2>&1 | tail -25
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: screens, path: out }
       - name: Pictures
-        if: always()
+        if: always() && !github.event.inputs.only
         timeout-minutes: 15
         run: |
           app=ios/build/Build/Products/Debug-iphonesimulator/Tether.app

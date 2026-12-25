@@ -583,3 +583,23 @@
 "Person" = "شخص";
 "Who?" = "با کی؟";
 "Calls one of your contacts through the Android phone." = "از طریق گوشی اندروید با یکی از مخاطبین تماس می‌گیرد.";
+
+/* 2.5.0: posters */
+"Font & Color" = "فونت و رنگ";
+"Color" = "رنگ";
+"Dark or Light" = "تیره یا روشن";
+"Extend Poster" = "ادامهٔ پوستر";
+"Depth Effect" = "جلوهٔ عمق";
+"Solid Background" = "پس‌زمینهٔ یکدست";
+"Poster Extended" = "پوستر ادامه پیدا کرد";
+"Natural" = "طبیعی";
+"Gradient Backdrop" = "پس‌زمینهٔ سایه‌روشن";
+"Seamless Background" = "پس‌زمینهٔ ساده";
+"Seamless Background Mono" = "پس‌زمینهٔ ساده، سیاه‌وسفید";
+"Overprint" = "تک‌رنگ";
+"Studio" = "استودیو";
+"Black & White" = "سیاه‌وسفید";
+"Duotone" = "دورنگ";
+"Color Wash" = "رنگ‌مایه";
+"Weight" = "ضخامت";
+"Shade" = "پررنگی";

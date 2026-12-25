@@ -96,6 +96,8 @@ struct PersonBackdrop: View {
     enum Place { case card, call, list }
     let picture: PersonPicture?
     var place = Place.card
+    /// In a call: the name in the poster's own letters, behind the person (posters with a design only).
+    var name: String?
 
     var body: some View {
         if let id = picture?.id, picture?.photo != nil, let image = AppModel.shared.photos.poster(id) {
@@ -113,6 +115,12 @@ struct PersonBackdrop: View {
                         LinearGradient(stops: [.init(color: .black.opacity(0.4), location: 0), .init(color: .clear, location: 0.3),
                                                .init(color: .clear, location: 0.45), .init(color: .black.opacity(0.6), location: 0.85)],
                                        startPoint: .top, endPoint: .bottom)
+                        if let name, let design = picture?.photo?.design {
+                            PosterName(name: name, style: design.name)
+                            if let front = AppModel.shared.photos.front(id) {
+                                Image(uiImage: front).resizable().scaledToFill().frame(width: w, height: g.size.height).clipped()
+                            }
+                        }
                     } else {
                         Image(uiImage: image).resizable().frame(width: w, height: h).offset(y: -up).blur(radius: 26)
                             .mask(Self.fade(from: 0.6, to: 0.84))

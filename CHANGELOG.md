@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.5.0 — 2026-12-26
+
+- iPhone: posters as the iPhone makes them (a contact's Edit › Photo › Poster › Customize). The person is found in the photo,
+  on the iPhone itself, and stands before their name (Depth Effect). One finger swipes through nine styles: Natural,
+  Gradient Backdrop, Seamless Background, Seamless Background Mono, Overprint, Studio, Black & White, Duotone and Color
+  Wash, each with its colour; two fingers move and scale the photo. A tap on the name opens Font & Color. Extend Poster goes
+  on above the photo's upper edge, Solid Background leaves only the colour behind the person.
+- iPhone: in a call the poster fills the screen with the name in its own letters behind the person; the contact's card and
+  the favourites show it too. Pictures from before stay as they are until Customize is opened.
+
 ## 2.4.0 — 2026-12-26
 
 - iPhone: Messages has the iPhone's filter menu: Messages, Spam, Recently Deleted, Unread, Drafts and Manage Filtering.

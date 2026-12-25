@@ -58,7 +58,7 @@ struct InCallView: View {
         ZStack {
             Color.black
             if let picture = model.picture(for: call.number) {
-                PersonBackdrop(picture: picture, place: .call)
+                PersonBackdrop(picture: picture, place: .call, name: posterName(call))
             } else if let img = photo(call) {
                 // Like a contact poster: the caller's photo fills the screen, softened so the controls stay readable.
                 GeometryReader { geo in
@@ -72,6 +72,12 @@ struct InCallView: View {
             }
         }
         .ignoresSafeArea()
+    }
+
+    /// The name is part of the poster: large, where Customize showed it. Not over the keypad.
+    private func posterName(_ call: CallScreen) -> String? {
+        guard !keypad, model.picture(for: call.number)?.photo?.design != nil else { return nil }
+        return call.name ?? model.formatted(call.number)
     }
 
     private func photo(_ call: CallScreen) -> UIImage? {
@@ -101,6 +107,9 @@ struct InCallView: View {
             if keypad && !typed.isEmpty {
                 Text(typed).font(.system(size: 36, weight: .regular)).lineLimit(1).minimumScaleFactor(0.5).truncationMode(.head)
                     .environment(\.layoutDirection, .leftToRight)
+            } else if posterName(call) != nil {
+                // Its place under the time; it is drawn with the poster.
+                Color.clear.frame(height: max(60, UIScreen.main.bounds.height * PosterPlace.box.maxY - 198)).accessibilityHidden(true)
             } else {
                 Text(call.name ?? model.formatted(call.number))
                     .font(.system(size: 34, weight: .semibold))

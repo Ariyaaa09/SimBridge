@@ -12,6 +12,8 @@ struct PictureDraft {
     var original: UIImage?
     var avatar: UIImage
     var poster: UIImage?
+    /// The person alone, on the same frame: they stand before the name (Depth Effect).
+    var front: UIImage?
 }
 
 enum PictureChange { case set(PictureDraft), remove }
@@ -20,7 +22,7 @@ enum PictureChange { case set(PictureDraft), remove }
 /// everybody else): `contact-photos/owners.json` and, for each picture, a round one, a small one for lists and
 /// notifications, the poster, and the photo it was made from.
 final class ContactPhotos {
-    private enum Part: String { case avatar = "", small = "-s", poster = "-p", original = "-o" }
+    private enum Part: String { case avatar = "", small = "-s", poster = "-p", original = "-o", front = "-f" }
 
     private let dir: URL
     private var owners: [PictureOwner] = []
@@ -85,11 +87,12 @@ final class ContactPhotos {
         write(d.avatar.jpegData(compressionQuality: 0.88), to: file(id, .avatar))
         write(d.avatar.part(CGRect(x: 0, y: 0, width: 1, height: 1), aspect: 1, width: 192).jpegData(compressionQuality: 0.85), to: file(id, .small))
         write(d.poster?.jpegData(compressionQuality: 0.88), to: file(id, .poster))
+        write(d.front.flatMap(\.withAlpha), to: file(id, .front))
         write(d.original?.jpegData(compressionQuality: 0.9), to: file(id, .original))
     }
 
     private func delete(_ id: String) {
-        for p in [Part.avatar, .small, .poster, .original] { try? FileManager.default.removeItem(at: file(id, p)) }
+        for p in [Part.avatar, .small, .poster, .original, .front] { try? FileManager.default.removeItem(at: file(id, p)) }
         thumbs[id] = nil
         cache.removeAllObjects()
     }
@@ -104,6 +107,7 @@ final class ContactPhotos {
     }
     func avatar(_ id: String) -> UIImage? { image(id, .avatar) }
     func poster(_ id: String) -> UIImage? { image(id, .poster) }
+    func front(_ id: String) -> UIImage? { image(id, .front) }
     func original(_ id: String) -> UIImage? { UIImage(contentsOfFile: file(id, .original).path) }
 
     private func image(_ id: String, _ part: Part) -> UIImage? {
@@ -143,13 +147,26 @@ enum PhotoTone: String, CaseIterable {
 
 extension UIImage {
     /// The part of the picture inside `frame` (0…1 of its width and height), at most `width` pixels wide.
-    func part(_ frame: CGRect, aspect: CGFloat, width: CGFloat) -> UIImage {
+    func part(_ frame: CGRect, aspect: CGFloat, width: CGFloat, clear: Bool = false) -> UIImage {
         let w = min(width, (size.width * scale * frame.width).rounded(.up)), h = (w / aspect).rounded()
-        let format = UIGraphicsImageRendererFormat(); format.scale = 1; format.opaque = true
+        let format = UIGraphicsImageRendererFormat(); format.scale = 1; format.opaque = !clear
         let whole = CGSize(width: w / frame.width, height: w / frame.width * size.height / size.width)
         return UIGraphicsImageRenderer(size: CGSize(width: w, height: h), format: format).image { _ in
             draw(in: CGRect(x: -frame.minX * whole.width, y: -frame.minY * whole.height, width: whole.width, height: whole.height))
         }
+    }
+}
+
+extension UIImage {
+    /// Small, with its transparency: HEIC, or PNG where that cannot be written.
+    var withAlpha: Data? {
+        guard let cg = cgImage else { return pngData() }
+        let d = NSMutableData()
+        if let to = CGImageDestinationCreateWithData(d, "public.heic" as CFString, 1, nil) {
+            CGImageDestinationAddImage(to, cg, [kCGImageDestinationLossyCompressionQuality: 0.85] as CFDictionary)
+            if CGImageDestinationFinalize(to), d.length > 0 { return d as Data }
+        }
+        return pngData()
     }
 }
 
@@ -212,6 +229,9 @@ struct PhotoShot {
     /// The photo in its tone, and small ones for Suggestions.
     var toned: UIImage
     let previews: [(tone: PhotoTone, image: UIImage)]
+    /// The largest face, in shares of the photo, and the person: found once per photo.
+    var face: CGRect?
+    var cut: PersonCut?
 
     var tone: PhotoTone { PhotoTone(rawValue: photo.tone) ?? .natural }
     mutating func use(_ t: PhotoTone) { photo.tone = t.rawValue; toned = t.apply(to: original) }
@@ -226,7 +246,20 @@ struct PhotoShot {
         let photo = PersonPicture.Photo(avatar: PhotoFrame.first(size: size, aspect: 1, face: face, share: 0.42, height: 0.5),
                                         poster: PhotoFrame.first(size: size, aspect: PhotoFrame.poster, face: face, share: 0.39, height: 0.42),
                                         tone: PhotoTone.natural.rawValue)
-        return PhotoShot(UIImage(cgImage: cg), photo)
+        var shot = PhotoShot(UIImage(cgImage: cg), photo)
+        shot.face = face
+        shot.cut = PersonCut.find(in: cg, face: face)
+        shot.design()
+        return shot
+    }
+
+    /// The same for a photo that is opened again to be changed. Slow, like `open`.
+    func looked() -> PhotoShot {
+        guard cut == nil, let cg = original.cgImage else { return self }
+        var s = self
+        s.face = Self.face(cg)
+        s.cut = PersonCut.find(in: cg, face: s.face)
+        return s
     }
 
     init(_ original: UIImage, _ photo: PersonPicture.Photo) {
@@ -244,9 +277,10 @@ struct PhotoShot {
         return CGRect(x: b.minX, y: 1 - b.maxY, width: b.width, height: b.height)
     }
 
-    var draft: PictureDraft {
-        PictureDraft(picture: PersonPicture(photo: photo), original: original,
-                     avatar: toned.part(photo.avatar, aspect: 1, width: 900),
-                     poster: toned.part(photo.poster, aspect: PhotoFrame.poster, width: 1320))
+    var draft: PictureDraft { draft(name: "") }
+    func draft(name: String) -> PictureDraft {
+        let p = poster(name: name)
+        return PictureDraft(picture: PersonPicture(photo: photo), original: original,
+                            avatar: toned.part(photo.avatar, aspect: 1, width: 900), poster: p.all, front: p.front)
     }
 }

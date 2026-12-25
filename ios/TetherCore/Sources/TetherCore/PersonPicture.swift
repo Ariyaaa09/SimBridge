@@ -20,7 +20,11 @@ public struct PersonPicture: Codable, Equatable, Sendable {
         public var avatar: CGRect
         public var poster: CGRect
         public var tone: String
-        public init(avatar: CGRect, poster: CGRect, tone: String) { self.avatar = avatar; self.poster = poster; self.tone = tone }
+        /// nil: a picture from before 2.5 (its name stays where calls showed it then).
+        public var design: PosterDesign?
+        public init(avatar: CGRect, poster: CGRect, tone: String, design: PosterDesign? = nil) {
+            self.avatar = avatar; self.poster = poster; self.tone = tone; self.design = design
+        }
     }
 
     public struct Look: Codable, Hashable, Sendable {

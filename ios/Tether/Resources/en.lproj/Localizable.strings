@@ -537,3 +537,23 @@
 "Person" = "Person";
 "Who?" = "Who?";
 "Calls one of your contacts through the Android phone." = "Calls one of your contacts through the Android phone.";
+
+/* 2.5.0: posters */
+"Font & Color" = "Font & Color";
+"Color" = "Color";
+"Dark or Light" = "Dark or Light";
+"Extend Poster" = "Extend Poster";
+"Depth Effect" = "Depth Effect";
+"Solid Background" = "Solid Background";
+"Poster Extended" = "Poster Extended";
+"Natural" = "Natural";
+"Gradient Backdrop" = "Gradient Backdrop";
+"Seamless Background" = "Seamless Background";
+"Seamless Background Mono" = "Seamless Background Mono";
+"Overprint" = "Overprint";
+"Studio" = "Studio";
+"Black & White" = "Black & White";
+"Duotone" = "Duotone";
+"Color Wash" = "Color Wash";
+"Weight" = "Weight";
+"Shade" = "Shade";

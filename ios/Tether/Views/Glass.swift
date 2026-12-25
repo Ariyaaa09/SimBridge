@@ -2,11 +2,13 @@ import SwiftUI
 import TetherCore
 
 /// The materials of the iPhone's own Phone and Messages: Liquid Glass on iOS 26, a plain fill before it.
+/// SimBridge: never the interactive glass. It moves and grows under the finger on its own, so what is drawn with it (a
+/// rim, a pressed key's light, a menu's label) came apart from it and the button was seen twice.
 extension View {
     @ViewBuilder func glass<S: Shape>(in shape: S, tint: Color? = nil, fallback: Color = Color(.systemGray5)) -> some View {
         #if compiler(>=6.2)
         if #available(iOS 26, *) {
-            glassEffect(.regular.tint(tint).interactive(), in: shape)
+            glassEffect(.regular.tint(tint), in: shape)
         } else {
             background(tint ?? fallback, in: shape)
         }
@@ -16,19 +18,9 @@ extension View {
     }
 
     /// A round button on a picture or a colour: clear glass, lighter than what is behind it, with light along its rim;
-    /// solid white while it is on.
-    @ViewBuilder func clearGlass(on: Bool = false, light: Double = 1) -> some View {
-        let face = background(on ? Color.white : .white.opacity(0.13 * light), in: Circle())
-            .overlay {
-                Circle().strokeBorder(LinearGradient(colors: [0.42, 0.16, 0.3].map { Color.white.opacity($0 * light) },
-                                                     startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)
-            }
-            .contentShape(Circle())
-        #if compiler(>=6.2)
-        if #available(iOS 26, *), !on { face.glassEffect(.clear.interactive(), in: Circle()) } else { face }
-        #else
-        face
-        #endif
+    /// solid white while it is on. One drawn layer (see above).
+    func clearGlass(on: Bool = false, light: Double = 1) -> some View {
+        background(RoundFace(on: on, light: light)).contentShape(Circle())
     }
 
     /// List rows without the system's chevron (Messages draws its own next to the time).
@@ -247,5 +239,27 @@ private struct SearchOnDemand: ViewModifier {
         } else {
             content.searchable(text: $text, prompt: Text(prompt))
         }
+    }
+}
+
+/// The face of a round button, in the colours the system's clear glass gave it (measured on the owner's iPhone).
+struct RoundFace: View {
+    let on: Bool
+    var light: Double = 1
+
+    var body: some View {
+        if on { Circle().fill(.white) } else {
+            Circle().fill(.white.opacity(1 - 0.862 * (1 - 0.13 * light)))
+                // The light gathers inside the upper and lower edge…
+                .overlay {
+                    Circle().strokeBorder(edge([0.16, 0.02, 0, 0.02, 0.12]), lineWidth: 5).blur(radius: 2).clipShape(Circle())
+                }
+                // …and on the rim.
+                .overlay { Circle().strokeBorder(edge([0.95, 0.4, 0.28, 0.4, 0.9]), lineWidth: 1) }
+        }
+    }
+
+    private func edge(_ whites: [Double]) -> LinearGradient {
+        LinearGradient(colors: whites.map { Color.white.opacity($0) }, startPoint: .top, endPoint: .bottom)
     }
 }

@@ -256,6 +256,10 @@ final class CallAudio: @unchecked Sendable {
     /// (the call screen's speaker button), which must not be undone.
     nonisolated(unsafe) static var categorySetAt: Date = .distantPast
 
+    /// SimBridge: off while the user has the call on the iPhone itself and iOS would not take it off the headphones
+    /// otherwise (RouteChoice.builtInOnly). On again for the next call, or when a headset is picked.
+    nonisolated(unsafe) static var handsFreeAllowed = true
+
     static func configureSession() {
         let s = AVAudioSession.sharedInstance()
         // Hands-free (HFP) Bluetooth and car kits for calls; A2DP has no microphone. No .defaultToSpeaker: the
@@ -267,7 +271,7 @@ final class CallAudio: @unchecked Sendable {
         let handsFree: AVAudioSession.CategoryOptions = .allowBluetooth
         #endif
         categorySetAt = Date()
-        do { try s.setCategory(.playAndRecord, mode: .voiceChat, options: [handsFree]) }
+        do { try s.setCategory(.playAndRecord, mode: .voiceChat, options: handsFreeAllowed ? [handsFree] : []) }
         catch { NSLog("[audio] category: %@", "\(error)") }
         try? s.setPreferredSampleRate(16000)
         try? s.setPreferredIOBufferDuration(0.01) // 10 ms I/O buffer

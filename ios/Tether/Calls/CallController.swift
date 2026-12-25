@@ -199,7 +199,31 @@ final class CallController: NSObject {
         }
     }
 
-    private var lastLoggedRoute: RouteKind?
+    private var lastLoggedRoute: String?
+
+    /// SimBridge: the route picked on the call screen, until iOS has moved the call there and left it there.
+    private var choice: RouteChoice?
+    private var choiceWatch: Task<Void, Never>?
+    /// The accessories iOS offered while hands-free devices were allowed: still in the menu while they are not.
+    private var accessories: [RoutePort] = []
+
+    private static func ports(_ p: [AVAudioSessionPortDescription]) -> [RoutePort] {
+        p.map { RoutePort(type: $0.portType.rawValue, uid: $0.uid, name: $0.portName) }
+    }
+
+    /// The ports of the menu: what iOS offers now, and the headset that was left out to get the call off it.
+    private func offered() -> [RoutePort] {
+        let now = Self.ports(AVAudioSession.sharedInstance().availableInputs ?? [])
+        if CallAudio.handsFreeAllowed { accessories = now.filter { !RouteKind(port: $0.type).isBuiltIn }; return now }
+        return now + accessories.filter { a in !now.contains { $0.uid == a.uid } }
+    }
+
+    /// The next call starts on the system's route, with headsets allowed.
+    private func forgetRoute() {
+        choiceWatch?.cancel(); choiceWatch = nil
+        choice = nil; speakerWanted = false; accessories = []
+        CallAudio.handsFreeAllowed = true
+    }
 
     /// The call screen follows the real route, whoever chose it: CallKit's screen, Control Center, a car head unit,
     /// a headset connecting mid-call, or our own menu.
@@ -210,16 +234,17 @@ final class CallController: NSObject {
         if ProcessInfo.processInfo.arguments.contains("-TetherDemoRoutes") { return }
         #endif
         let s = AVAudioSession.sharedInstance()
-        let outs = s.currentRoute.outputs.map { RoutePort(type: $0.portType.rawValue, uid: $0.uid, name: $0.portName) }
-        let ins = s.currentRoute.inputs.map { RoutePort(type: $0.portType.rawValue, uid: $0.uid, name: $0.portName) }
-        let available = (s.availableInputs ?? []).map { RoutePort(type: $0.portType.rawValue, uid: $0.uid, name: $0.portName) }
+        let outs = Self.ports(s.currentRoute.outputs)
+        let ins = Self.ports(s.currentRoute.inputs)
+        let available = offered()
+        if reason == .oldDeviceUnavailable, let c = choice, !c.isBuiltIn { choice = nil }   // the picked headset went away
         let hasReceiver = UIDevice.current.userInterfaceIdiom == .phone
         let options = AudioRoutes.options(inputs: available, hasReceiver: hasReceiver)
         let kind = AudioRoutes.current(outputs: outs.map(\.type))
         // SimBridge: setting the session's category again during a call (an engine restart, an interruption, the
         // proximity sensor) drops the speaker override, and the call went back to the earpiece by itself. The user did
         // not choose that: put the speaker back. A headset or car that takes the call still wins (not built in).
-        if audioSessionActive && speakerWanted && (reason == .categoryChange || reason == .routeConfigurationChange || reason == .wakeFromSleep)
+        if audioSessionActive && speakerWanted && choice == nil && (reason == .categoryChange || reason == .routeConfigurationChange || reason == .wakeFromSleep)
             && kind != .speaker && kind.isBuiltIn && Date().timeIntervalSince(CallAudio.categorySetAt) < 2 {
             LinkJournal.shared.add("speaker: the route fell back to \(kind.rawValue) (\(reason.map { Self.reasonName($0) } ?? "")); speaker put back")
             selectRoute(RouteOption.speakerID)
@@ -227,19 +252,31 @@ final class CallController: NSObject {
         }
         // Before CallKit activates the session the route is not the call's yet: a speaker choice made while connecting
         // is kept (and shown) until didActivate applies it; resetting it here lost it (#15).
-        speakerWanted = AudioRoutes.speakerWanted(previous: speakerWanted, sessionActive: audioSessionActive, outputs: outs.map(\.type))
+        // A choice made here stands until it is reached or given up (lookAtChoice).
+        speakerWanted = choice.map { $0.id == RouteOption.speakerID }
+            ?? AudioRoutes.speakerWanted(previous: speakerWanted, sessionActive: audioSessionActive, outputs: outs.map(\.type))
         let onSpeaker = audioSessionActive ? AudioRoutes.speakerOn(outputs: outs.map(\.type)) : speakerWanted
         var screen = model.callScreen
         screen?.speaker = onSpeaker
         screen?.route = kind
         screen?.routes = options
         screen?.selectedRoute = AudioRoutes.selected(outputs: outs, inputs: ins, options: options)
-        if screen != model.callScreen { model.callScreen = screen }
-        if kind != lastLoggedRoute {
-            lastLoggedRoute = kind
-            // Port types only: device names stay out of the log.
-            LinkJournal.shared.add("audio route \(kind.rawValue) (out \(outs.map(\.type).joined(separator: "+")), in \(ins.map(\.type).joined(separator: "+")))\(reason.map { ", reason \(Self.reasonName($0))" } ?? "")")
+        if let c = choice {
+            screen?.speaker = speakerWanted
+            screen?.route = options.first { $0.id == c.id }?.kind ?? kind
+            screen?.selectedRoute = c.id
         }
+        if screen != model.callScreen { model.callScreen = screen }
+        // Port types only: device names stay out of the log.
+        let now = Self.describe(outs, ins)
+        if now != lastLoggedRoute {
+            lastLoggedRoute = now
+            LinkJournal.shared.add("audio route \(kind.rawValue) (\(now))\(reason.map { ", reason \(Self.reasonName($0))" } ?? "")")
+        }
+    }
+
+    private static func describe(_ outs: [RoutePort], _ ins: [RoutePort]) -> String {
+        "out \(outs.map(\.type).joined(separator: "+")), in \(ins.map(\.type).joined(separator: "+"))"
     }
 
     private static func reasonName(_ r: AVAudioSession.RouteChangeReason) -> String {
@@ -257,6 +294,7 @@ final class CallController: NSObject {
 
     /// Re-applies the speaker choice when the session is (re)activated, unless a headset or car has the call.
     func applySpeaker() {
+        if let c = choice { ask(for: c.id); routeChanged(); watchChoice(); return }   // picked while connecting: also over a headset
         let outs = AVAudioSession.sharedInstance().currentRoute.outputs.map(\.portType.rawValue)
         if AudioRoutes.reapplySpeaker(wanted: speakerWanted, outputs: outs) { selectRoute(RouteOption.speakerID) }
         else { routeChanged() }
@@ -264,20 +302,76 @@ final class CallController: NSObject {
 
     /// Moves the call's audio to an option of the audio menu (iPhone, Speaker, a headset or the car).
     func selectRoute(_ id: String) {
+        let r = AVAudioSession.sharedInstance().currentRoute
+        LinkJournal.shared.add("audio route picked: \(kindName(id)) (now \(Self.describe(Self.ports(r.outputs), Self.ports(r.inputs)))\(audioSessionActive ? "" : ", session not active yet"))")
+        choice = RouteChoice(id: id)
+        speakerWanted = id == RouteOption.speakerID
+        model.callScreen?.speaker = speakerWanted   // at once; lookAtChoice confirms or corrects it
+        model.callScreen?.selectedRoute = id
+        if let k = model.callScreen?.routes.first(where: { $0.id == id })?.kind { model.callScreen?.route = k }
+        ask(for: id)
+        routeChanged()
+        watchChoice()
+    }
+
+    /// What an option is, for the log: never its name or address.
+    private func kindName(_ id: String) -> String { model.callScreen?.routes.first { $0.id == id }?.kind.rawValue ?? (id == RouteOption.speakerID ? "speaker" : id == RouteOption.iPhoneID ? "receiver" : "accessory") }
+
+    /// Asks iOS for an option. Each request on its own: one that iOS refuses must not keep the next from being made.
+    private func ask(for id: String) {
         let s = AVAudioSession.sharedInstance()
+        if !RouteChoice(id: id).isBuiltIn && !CallAudio.handsFreeAllowed {
+            CallAudio.handsFreeAllowed = true
+            CallAudio.configureSession()
+        }
         let mic = s.availableInputs?.first { $0.portType == .builtInMic }
         let plan = AudioRoutes.plan(for: id, builtInMicUID: mic?.uid)
-        speakerWanted = plan.speakerOverride
-        model.callScreen?.speaker = plan.speakerOverride   // at once; the route notification confirms or corrects it
-        model.callScreen?.selectedRoute = id
-        do {
-            let port = plan.preferredInputUID.flatMap { uid in s.availableInputs?.first { $0.uid == uid } }
-            if plan.preferredInputUID != nil && port == nil { NSLog("[calls] route %@ no longer available", id) }
-            if !plan.speakerOverride { try s.overrideOutputAudioPort(.none) }
-            try s.setPreferredInput(port)
-            if plan.speakerOverride { try s.overrideOutputAudioPort(.speaker) }
-        } catch { NSLog("[calls] route change failed: %@", "\(error)") }
+        let port = plan.preferredInputUID.flatMap { uid in s.availableInputs?.first { $0.uid == uid } }
+        if port == nil { LinkJournal.shared.add("audio route \(kindName(id)): iOS offers no such input now") }
+        func request(_ what: String, _ body: () throws -> Void) {
+            do { try body() } catch { let e = error as NSError; LinkJournal.shared.add("audio route: \(what) refused (\(e.domain) \(e.code))") }
+        }
+        if !plan.speakerOverride { request("loudspeaker off") { try s.overrideOutputAudioPort(.none) } }
+        request("input") { try s.setPreferredInput(port) }
+        if plan.speakerOverride { request("loudspeaker on") { try s.overrideOutputAudioPort(.speaker) } }
+    }
+
+    private func watchChoice() {
+        choiceWatch?.cancel()
+        guard audioSessionActive else { return }   // sessionDidActivate asks for it and starts the watch
+        choiceWatch = Task { @MainActor [weak self] in
+            for wait in RouteChoice.waits {
+                try? await Task.sleep(for: .seconds(wait))
+                guard !Task.isCancelled, let self, self.audioSessionActive, self.model.callScreen != nil, self.lookAtChoice() else { return }
+            }
+        }
+    }
+
+    /// Whether the picked route is still being looked after.
+    private func lookAtChoice() -> Bool {
+        guard var c = choice else { return false }
+        let s = AVAudioSession.sharedInstance()
+        let outs = Self.ports(s.currentRoute.outputs), ins = Self.ports(s.currentRoute.inputs)
+        let options = AudioRoutes.options(inputs: offered(), hasReceiver: UIDevice.current.userInterfaceIdiom == .phone)
+        let step = c.look(there: AudioRoutes.isOn(c.id, outputs: outs, inputs: ins, options: options),
+                          ownMic: ins.contains { $0.type == AVAudioSession.Port.builtInMic.rawValue })
+        choice = c
+        switch step {
+        case .wait: return true
+        case .again:
+            LinkJournal.shared.add("audio route \(kindName(c.id)): not there yet (\(Self.describe(outs, ins))), asked again")
+            ask(for: c.id)
+        case .builtInOnly:
+            LinkJournal.shared.add("audio route \(kindName(c.id)): not there yet (\(Self.describe(outs, ins))), headsets left out of the call")
+            CallAudio.handsFreeAllowed = false
+            CallAudio.configureSession()
+            ask(for: c.id)
+        case .done, .giveUp:
+            LinkJournal.shared.add("audio route \(kindName(c.id)): \(step == .done ? "reached" : "not reached") (\(Self.describe(outs, ins)))")
+            choice = nil
+        }
         routeChanged()
+        return choice != nil
     }
 
     // MARK: CallKit
@@ -619,7 +713,7 @@ final class CallController: NSObject {
         }
         if !hasCalls && toneCall == nil {
             model.audio.stop()
-            speakerWanted = false
+            forgetRoute()
             lastLoggedRoute = nil
             try? AVAudioSession.sharedInstance().setPreferredInput(nil)   // the next call starts on the system's route
         }
@@ -674,7 +768,7 @@ final class CallController: NSObject {
         hungUp.reset(); answers.reset(); answeredDirectly.removeAll(); endedHere.removeAll(); answeredHere.removeAll(); startPerformed.removeAll(); mirrored.removeAll()
         answerChecks.values.forEach { $0.cancel() }; answerChecks.removeAll(); answeredInApp.removeAll()
         ringWatch.values.forEach { $0.cancel() }; ringWatch.removeAll()
-        reportedConnecting.removeAll(); reportedConnected.removeAll(); cancelledDialAt = nil; speakerWanted = false
+        reportedConnecting.removeAll(); reportedConnected.removeAll(); cancelledDialAt = nil; forgetRoute()
         holdRequested.removeAll(); dialWatchdog?.cancel(); pendingNumber = ""; cancelledNumber = ""
         model.callScreen = nil
         model.showCallScreen = false
@@ -855,7 +949,7 @@ extension CallController: CXProviderDelegate {
             self.ringWatch.values.forEach { $0.cancel() }; self.ringWatch.removeAll()
             self.reportedConnecting.removeAll(); self.reportedConnected.removeAll(); self.startPerformed.removeAll()
             self.remote.removeAll(); self.hungUp.reset(); self.answers.reset(); self.endedHere.removeAll()
-            self.audioSessionActive = false; self.speakerWanted = false
+            self.audioSessionActive = false; self.forgetRoute()
             self.model.callScreen = nil
             self.model.audio.stop()
             if self.callKitRebuildPending { self.rebuildCallKit("after reset") }

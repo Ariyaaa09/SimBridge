@@ -1369,8 +1369,9 @@ struct ThreadComposer: View {
                 }
             } label: {
                 Image(systemName: "plus").font(.system(size: 19, weight: .medium)).foregroundStyle(Color.primary)
-                    .frame(width: 38, height: 38).glass(in: Circle())
+                    .frame(width: 38, height: 38).contentShape(Circle())
             }
+            .glass(in: Circle())   // not on the label, which iOS lifts off for the menu (see RoundMenu)
             .accessibilityLabel(Text("Add"))
             .sheet(isPresented: $stickers) {
                 // A sticker goes into the text being written and is sent with it (not as a text of its own).

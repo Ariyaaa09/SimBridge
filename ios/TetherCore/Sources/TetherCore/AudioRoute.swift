@@ -84,8 +84,10 @@ import Foundation
     public static func selected(outputs: [RoutePort], inputs: [RoutePort], options: [RouteOption]) -> String {
         let used = Set((outputs + inputs).map(\.uid))
         let ids = Set(options.map(\.id))
+        let playsHere = !outputs.isEmpty && current(outputs: outputs.map(\.type)).isBuiltIn
         // A hands-free device's input and output ports share their UID prefix (the Bluetooth address).
-        for o in options where o.id != RouteOption.iPhoneID && o.id != RouteOption.speakerID {
+        // SimBridge: only while it plays the call. With the sound on the loudspeaker a headset may still be the microphone.
+        for o in options where !playsHere && o.id != RouteOption.iPhoneID && o.id != RouteOption.speakerID {
             if used.contains(o.id) || used.contains(where: { sameDevice($0, o.id) }) { return o.id }
         }
         let kind = current(outputs: outputs.map(\.type))
@@ -101,6 +103,16 @@ import Foundation
         case RouteOption.iPhoneID: return RoutePlan(preferredInputUID: builtInMicUID, speakerOverride: false)
         case RouteOption.speakerID: return RoutePlan(preferredInputUID: builtInMicUID, speakerOverride: true)
         default: return RoutePlan(preferredInputUID: id, speakerOverride: false)
+        }
+    }
+
+    /// SimBridge: whether the call's sound is where option [id] puts it. No output at all is a route still settling.
+    public static func isOn(_ id: String, outputs: [RoutePort], inputs: [RoutePort], options: [RouteOption]) -> Bool {
+        guard !outputs.isEmpty else { return false }
+        switch id {
+        case RouteOption.iPhoneID: return current(outputs: outputs.map(\.type)) == .receiver
+        case RouteOption.speakerID: return current(outputs: outputs.map(\.type)) == .speaker
+        default: return selected(outputs: outputs, inputs: inputs, options: options) == id
         }
     }
 
@@ -124,6 +136,49 @@ import Foundation
     static func sameDevice(_ a: String, _ b: String) -> Bool {
         func base(_ s: String) -> Substring { s.split(separator: "-").first ?? Substring(s) }
         return a.count >= 12 && b.count >= 12 && base(a) == base(b)
+    }
+}
+
+/// SimBridge: a route picked on the call screen, looked after until iOS has moved the call there and left it there. Asking
+/// once was not enough: with the headphones playing and the iPhone's own microphone already in use, preferring that
+/// microphone changes nothing ("If the input port is already part of the current audio route, this will have no
+/// effect", Apple QA1799), and the engine's restart on the new route can undo the loudspeaker.
+@_spi(TetherApp) public struct RouteChoice: Sendable, Equatable {
+    public enum Step: Sendable, Equatable {
+        /// Nothing to do now, look again.
+        case wait
+        /// Ask for it once more.
+        case again
+        /// Take hands-free devices out of the call's audio category: only the iPhone's own ports are left.
+        case builtInOnly
+        /// It is there and stayed.
+        case done
+        /// iOS does not put it there: show where the call really is.
+        case giveUp
+    }
+
+    /// Seconds between the looks (about 3 s in all: Bluetooth hands-free takes a moment, so does the engine).
+    public static let waits: [Double] = [0.35, 0.45, 0.6, 0.8, 1.0]
+
+    public let id: String
+    private var looks = 0
+    private var askedAgain = false
+    private var tookOut = false
+
+    public init(id: String) { self.id = id }
+
+    public var isBuiltIn: Bool { id == RouteOption.iPhoneID || id == RouteOption.speakerID }
+
+    /// One look. `there`: the call's sound is on this option; `ownMic`: the iPhone's own microphone is the input.
+    public mutating func look(there: Bool, ownMic: Bool) -> Step {
+        looks += 1
+        let last = looks >= Self.waits.count
+        if there { return last ? .done : .wait }
+        if last { return .giveUp }
+        let askingHelps = !(id == RouteOption.iPhoneID && ownMic)
+        if !askedAgain && askingHelps { askedAgain = true; return .again }
+        if isBuiltIn && !tookOut { tookOut = true; return .builtInOnly }
+        return .again
     }
 }
 

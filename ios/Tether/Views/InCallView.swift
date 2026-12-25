@@ -138,7 +138,7 @@ struct InCallView: View {
             }
             .disabled(!enabled)
             GridRow {
-                Menu {
+                RoundMenu(icon: "ellipsis", label: "More", on: false, id: "incall.more") {
                     Button {
                         model.showCallScreen = false; model.callScreenDismissed = true; Router.shared.tab = .contacts
                     } label: { Label("Contacts", systemImage: "person.crop.circle") }
@@ -146,10 +146,8 @@ struct InCallView: View {
                     Button {
                         model.showCallScreen = false; model.callScreenDismissed = true; Router.shared.write(to: call.number)
                     } label: { Label("Message", systemImage: "message") }
-                } label: { ControlFace(icon: "ellipsis", label: "More", on: false) }
-                .buttonStyle(.plain)
+                }
                 .disabled(!enabled)
-                .accessibilityIdentifier("incall.more")
                 VStack(spacing: 8) {
                     endButton(call)
                     Text("End").font(.system(size: CallFace.label))
@@ -235,7 +233,6 @@ struct CallStatusText: View {
 struct AudioRouteMenu: View {
     let call: CallScreen
     let select: (String) -> Void
-    @Environment(\.isEnabled) private var enabled
 
     static func icon(_ k: RouteKind) -> String {
         switch k {
@@ -252,19 +249,38 @@ struct AudioRouteMenu: View {
 
     var body: some View {
         let onAccessory = !call.route.isBuiltIn
-        Menu {
+        RoundMenu(icon: Self.icon(call.route == .receiver ? .speaker : call.route), label: "Audio", on: onAccessory || call.speaker,
+                  id: "incall.audio") {
             ForEach(call.routes) { r in
                 Button { select(r.id) } label: {
                     if r.id == call.selectedRoute { Label(r.id == RouteOption.speakerID ? String(localized: "Speaker") : r.name, systemImage: "checkmark") }
                     else { Label(r.id == RouteOption.speakerID ? String(localized: "Speaker") : r.name, systemImage: Self.icon(r.kind)) }
                 }
             }
-        } label: {
-            ControlFace(icon: Self.icon(call.route == .receiver ? .speaker : call.route), label: "Audio", on: onAccessory || call.speaker)
         }
-        .buttonStyle(.plain)
+    }
+}
+
+/// A round control that opens a menu. Only the symbol is the menu's label: iOS lifts a menu's label off the screen and
+/// puts it back, and with the button's face in it the face was left beside its place.
+struct RoundMenu<Items: View>: View {
+    let icon: String
+    let label: LocalizedStringKey
+    let on: Bool
+    let id: String
+    @ViewBuilder let items: () -> Items
+    @Environment(\.isEnabled) private var enabled
+
+    var body: some View {
+        VStack(spacing: CallFace.under) {
+            Menu(content: items) { ControlIcon(icon: icon, on: on).contentShape(Circle()) }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text(label))
+                .accessibilityIdentifier(id)
+                .clearGlass(on: on)
+            ControlName(label: label).accessibilityHidden(true)
+        }
         .opacity(enabled ? 1 : 0.45)
-        .accessibilityLabel(Text("Audio"))
     }
 }
 
@@ -291,6 +307,24 @@ struct RoundControl: View {
     static let side = (width * 0.1985).rounded()
     static let gap = (width * 0.1005).rounded()
     static let label: CGFloat = 15
+    static let under: CGFloat = 8
+}
+
+struct ControlIcon: View {
+    let icon: String
+    let on: Bool
+
+    var body: some View {
+        Image(systemName: icon)
+            .font(.system(size: CallFace.side * 0.31, weight: .regular))
+            .frame(width: CallFace.side, height: CallFace.side)
+            .foregroundStyle(on ? Color.black : Color.white)
+    }
+}
+
+struct ControlName: View {
+    let label: LocalizedStringKey
+    var body: some View { Text(label).font(.system(size: CallFace.label)).foregroundStyle(.white).fixedSize() }
 }
 
 /// A round control's look: clear glass, or white while it is on, with its name below.
@@ -300,13 +334,9 @@ struct ControlFace: View {
     let on: Bool
 
     var body: some View {
-        VStack(spacing: 8) {
-            Image(systemName: icon)
-                .font(.system(size: CallFace.side * 0.31, weight: .regular))
-                .frame(width: CallFace.side, height: CallFace.side)
-                .foregroundStyle(on ? Color.black : Color.white)
-                .clearGlass(on: on)
-            Text(label).font(.system(size: CallFace.label)).foregroundStyle(.white).fixedSize()
+        VStack(spacing: CallFace.under) {
+            ControlIcon(icon: icon, on: on).clearGlass(on: on)
+            ControlName(label: label)
         }
     }
 }

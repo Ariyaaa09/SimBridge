@@ -49,6 +49,42 @@ final class AudioRouteTests: XCTestCase {
         XCTAssertEqual(AudioRoutes.plan(for: hfp.uid, builtInMicUID: mic.uid), RoutePlan(preferredInputUID: hfp.uid, speakerOverride: false))
     }
 
+    /// What iOS makes of the requests: `moves(step)` says where the sound is after each one.
+    private func picked(_ id: String, ownMic: Bool, _ sounds: (RouteChoice.Step?, Int) -> Bool) -> [RouteChoice.Step] {
+        var c = RouteChoice(id: id), steps: [RouteChoice.Step] = [], asked: RouteChoice.Step?
+        for i in 0..<RouteChoice.waits.count {
+            let s = c.look(there: sounds(asked, i), ownMic: ownMic)
+            steps.append(s)
+            if s == .again || s == .builtInOnly { asked = s }
+            if s == .done || s == .giveUp { break }
+        }
+        return steps
+    }
+
+    func testAPickedRouteIsLookedAfterUntilItIsThere() {
+        XCTAssertEqual(picked("speaker", ownMic: false) { _, _ in true }, [.wait, .wait, .wait, .wait, .done], "there at once, and stays")
+        // Headphones play while the iPhone's own microphone is in use: preferring it does nothing, so they are left out.
+        XCTAssertEqual(picked("iphone", ownMic: true) { s, _ in s == .builtInOnly }, [.builtInOnly, .wait, .wait, .wait, .done])
+        XCTAssertEqual(picked("iphone", ownMic: false) { s, _ in s != nil }, [.again, .wait, .wait, .wait, .done], "just slow")
+        XCTAssertEqual(picked("speaker", ownMic: true) { s, _ in s == .builtInOnly }, [.again, .builtInOnly, .wait, .wait, .done])
+        // The engine's restart drops the loudspeaker after a second: asked again.
+        XCTAssertEqual(picked("speaker", ownMic: true) { s, i in i < 2 || s != nil }, [.wait, .wait, .again, .wait, .done])
+        // A headset is never left out to get to a headset; one that is gone is given up.
+        XCTAssertEqual(picked(hfp.uid, ownMic: true) { _, _ in false }, [.again, .again, .again, .again, .giveUp])
+    }
+
+    func testWhereTheSoundIs() {
+        let opts = AudioRoutes.options(inputs: [mic, hfp])
+        let spk = RoutePort(type: "Speaker", uid: "Speaker", name: ""), rcv = RoutePort(type: "Receiver", uid: "Built-In Receiver", name: "")
+        // The owner's calls of 2026-12-24: the headphones play, the iPhone's own microphone listens.
+        XCTAssertFalse(AudioRoutes.isOn("iphone", outputs: [hfp], inputs: [mic], options: opts))
+        XCTAssertTrue(AudioRoutes.isOn(hfp.uid, outputs: [hfp], inputs: [mic], options: opts))
+        XCTAssertTrue(AudioRoutes.isOn("iphone", outputs: [rcv], inputs: [mic], options: opts))
+        XCTAssertTrue(AudioRoutes.isOn("speaker", outputs: [spk], inputs: [hfp], options: opts))
+        XCTAssertFalse(AudioRoutes.isOn("iphone", outputs: [], inputs: [], options: opts), "still settling")
+        XCTAssertEqual(AudioRoutes.selected(outputs: [spk], inputs: [hfp], options: opts), "speaker", "the sound decides, not the microphone")
+    }
+
     func testSpeakerIsNotForcedOverAnAccessory() {
         XCTAssertTrue(AudioRoutes.reapplySpeaker(wanted: true, outputs: ["Receiver"]))
         XCTAssertFalse(AudioRoutes.reapplySpeaker(wanted: true, outputs: ["CarAudio"]))

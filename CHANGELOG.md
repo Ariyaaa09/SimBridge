@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.3.2 — 2026-12-25
+
+- iPhone: Speaker, iPhone and the headphones in a call's Audio menu take effect. With headphones playing and the iPhone's own
+  microphone in use iOS ignored the choice. The app now checks where the sound went, asks again and, if need be, leaves the
+  headset out of the call until it is picked again. A choice made while the call is still dialing counts too.
+- iPhone: the round buttons no longer come apart into two circles or move while they are used.
+
 ## 2.3.1 — 2026-12-24
 
 - Android: a call taken on the iPhone is no longer heard from the Android phone. On Qualcomm phones like the Xiaomi 12 Lite

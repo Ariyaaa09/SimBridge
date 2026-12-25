@@ -8,7 +8,7 @@ final class CallScreenUITests: TetherUITestCase {
         launch(["-TetherDemoCall"])
         wait(element("incall.end"), "the call screen did not open")
         wait(text("Sara Ahmadi"))
-        for id in ["incall.speaker", "incall.hold", "incall.mute", "incall.keypad", "incall.contacts", "incall.hide"] {
+        for id in ["incall.speaker", "incall.hold", "incall.mute", "incall.keypad", "incall.more", "incall.hide"] {
             XCTAssertTrue(wait(element(id)).exists, "\(id) missing")
         }
         XCTAssertTrue(element("incall.hold").isEnabled, "Hold is off during an active call")
@@ -50,6 +50,7 @@ final class CallScreenUITests: TetherUITestCase {
 
     func testContactsButtonOpensContacts() {
         launch(["-TetherDemoCall"])
+        tap(element("incall.more"))
         tap(element("incall.contacts"))
         wait(element("contacts.list"), "Contacts on the call screen did not open the Contacts tab")
         wait(element("call.return"))
@@ -69,6 +70,56 @@ final class CallScreenUITests: TetherUITestCase {
         wait(button("Headset"), "the audio menu has no headset")
         XCTAssertTrue(button("Car").exists)
         XCTAssertTrue(button("Speaker").exists)
+    }
+
+    /// SimBridge: what is picked is shown at once, and the round buttons look the same after a menu was open.
+    func testMenusLeaveTheButtonsAsTheyWere() {
+        launch(["-TetherDemoCall", "-TetherDemoRoutes"])
+        let more = wait(element("incall.more")), audio = wait(element("incall.audio"))
+        sleep(2)
+        let places = [more.frame, audio.frame]
+        let before = shot("before")
+        for (menu, item) in [(more, "Contacts"), (audio, "Headset")] {
+            tap(menu)
+            wait(button(item), "the menu did not open")
+            _ = shot("open \(item)")
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)).tap()   // beside the menu: it closes
+            waitGone(button(item))
+        }
+        sleep(2)
+        XCTAssertEqual([more.frame, audio.frame], places)
+        XCTAssertLessThan(difference(before, shot("after")), 0.002, "the buttons look different after their menus were open")
+        tap(audio); tap(button("Speaker"))
+        sleep(1)
+        _ = shot("speaker picked")
+        tap(audio)
+        wait(button("Speaker"))
+        _ = shot("speaker checked")
+    }
+
+    /// The picture of the call's buttons, also kept outside the Simulator when the run asks for it.
+    private func shot(_ name: String) -> UIImage {
+        let s = XCUIScreen.main.screenshot()
+        if let dir = ProcessInfo.processInfo.environment["SHOTS"] {
+            try? s.pngRepresentation.write(to: URL(fileURLWithPath: dir).appendingPathComponent("ui \(name).png"))
+        }
+        return s.image
+    }
+
+    /// The share of the lower half (the buttons) whose colour differs clearly.
+    private func difference(_ a: UIImage, _ b: UIImage) -> Double {
+        let w = 220, h = 478
+        func pixels(_ i: UIImage) -> [UInt8] {
+            var p = [UInt8](repeating: 0, count: w * h * 4)
+            let c = CGContext(data: &p, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpaceCreateDeviceRGB(),
+                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+            if let g = i.cgImage { c?.draw(g, in: CGRect(x: 0, y: 0, width: w, height: h)) }
+            return p
+        }
+        let x = pixels(a), y = pixels(b), from = w * h / 2 * 4
+        var off = 0
+        for i in stride(from: from, to: x.count, by: 4) where (0..<3).contains(where: { abs(Int(x[i + $0]) - Int(y[i + $0])) > 24 }) { off += 1 }
+        return Double(off) / Double(w * h / 2)
     }
 
     func testBusyCall() {

@@ -56,18 +56,30 @@ jobs:
           shot lock-call -TetherDemoLock -TetherDemoCall
           shot settings -TetherDemoWake
           shot calls-card -TetherDemoRecents -TetherDemoCard
+          shot call -TetherDemoCall
+          shot call-audio -TetherDemoCall -TetherDemoRoutes
           find ~/Library/Logs/DiagnosticReports -name 'Tether*' -exec cp {} out/ \; 2>/dev/null || true
       - name: Unit tests of the photos and the copied contacts
         working-directory: ios
         run: |
           dev=$(xcrun simctl list devices available | grep -E 'iPhone [0-9]+ Pro Max \(' | tail -1 | grep -oE '[0-9A-F-]{36}')
           xcodebuild -project Tether.xcodeproj -scheme Tether -destination "id=$dev" -derivedDataPath build -skipMacroValidation \
-            CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS=$(uname -m) test-without-building -only-testing:TetherTests/ContactPhotosTests -only-testing:TetherTests/ContactsMirrorTests -only-testing:TetherTests/NewsTests 2>&1 \
+            CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS=$(uname -m) test-without-building -only-testing:TetherTests/ContactPhotosTests -only-testing:TetherTests/ContactsMirrorTests -only-testing:TetherTests/NewsTests -only-testing:TetherTests/AppModelReceivedTests 2>&1 \
             | grep -E "error:|Test Case|Executed|\*\*" | tail -40 | tee ../out/tests.txt
+      - name: The call screen's buttons, used
+        run: |
+          dev=$(xcrun simctl list devices available | grep -E 'iPhone [0-9]+ Pro Max \(' | tail -1 | grep -oE '[0-9A-F-]{36}')
+          ( while true; do sleep 0.3; xcrun simctl io "$dev" screenshot --type=jpeg "out/live $(date +%H%M%S).jpg" >/dev/null 2>&1; done ) & live=$!
+          cd ios; mkdir -p "$PWD/../out"
+          TEST_RUNNER_SHOTS="$(cd ../out && pwd)" xcodebuild -project Tether.xcodeproj -scheme Tether -destination "id=$dev" -derivedDataPath build -skipMacroValidation \
+            CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS=$(uname -m) test-without-building -only-testing:TetherUITests/CallScreenUITests 2>&1 \
+            | grep -E "error:|Test Case|Executed|\*\*" | tail -60 | tee ../out/uitests.txt
+          kill $live
+          grep -q 'with 0 failures' ../out/uitests.txt
       - name: Tests of what was added here
         run: |
           set -o pipefail
-          cd ios/TetherCore && swift test --filter 'WakeBeaconTests|PersonPictureTests' 2>&1 | tail -25
+          cd ios/TetherCore && swift test --filter 'WakeBeaconTests|PersonPictureTests|AudioRoute' 2>&1 | tail -25
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: screens, path: out }

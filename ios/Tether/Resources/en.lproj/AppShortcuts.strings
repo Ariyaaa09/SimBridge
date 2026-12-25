@@ -1,0 +1,7 @@
+/* What Siri listens for (TetherShortcuts). ${applicationName} is also "Bridge" (INAlternativeAppNames). */
+"${applicationName} ${person}" = "${applicationName} ${person}";
+"${applicationName} call ${person}" = "${applicationName} call ${person}";
+"Call ${person} with ${applicationName}" = "Call ${person} with ${applicationName}";
+"Call ${person} on ${applicationName}" = "Call ${person} on ${applicationName}";
+"Call with ${applicationName}" = "Call with ${applicationName}";
+"Call a number with ${applicationName}" = "Call a number with ${applicationName}";

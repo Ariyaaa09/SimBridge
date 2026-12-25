@@ -28,6 +28,7 @@ final class ContractTests: XCTestCase {
         "selftest": c(Empty.self), "selftest.result": c(SelftestResult.self),
         "net.get": c(Empty.self), "net.set": c(NetSet.self), "net.state": c(NetState.self),
         "sms.delete": c(SmsDelete.self), "sms.deleted": c(SmsDeleted.self),
+        "sms.restore": c(SmsRestore.self), "sms.restored": c(SmsRestored.self),
         "calls.delete": c(CallsDelete.self), "calls.deleted": c(CallsDeleted.self),
         "lists.set": c(ListsSet.self), "lists": c(BlockLists.self), "sync.ids": c(SyncIds.self),
         "ussd.send": c(UssdSend.self), "ussd.result": c(UssdResult.self), "ussd.reply": c(UssdReply.self), "ussd.cancel": c(Empty.self),

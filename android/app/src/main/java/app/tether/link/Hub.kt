@@ -1,5 +1,6 @@
 package app.tether.link
 
+import app.tether.data.SmsAppRefresh
 import app.tether.data.ScheduleRules
 import app.tether.data.Scheduled
 import app.tether.core.LinkPolicy
@@ -24,6 +25,7 @@ import app.tether.core.AudioFrame
 import app.tether.core.CallInfo
 import app.tether.core.Ext
 import app.tether.core.Message
+import app.tether.core.Sms
 import app.tether.core.T
 import app.tether.core.ext.ExtensionLink
 import app.tether.core.ext.ExtensionRegistry
@@ -225,6 +227,8 @@ class Hub(private val app: TetherApp) : ConnectionListener {
         // Start from the newest row now, so the first call logged after a restart is pushed live too.
         bg { if (lastCallId < 0) lastCallId = app.callLog.since(0, 1).lastOrNull()?.id ?: 0 }
         bg { reachForMissedCalls() }   // from here on
+        // REGISTER: seen through the SMS app's notification on this phone: the iPhone follows at once.
+        SmsNoticeListener.onSeen = { s -> work.execute { runCatching { seenOnPhone(s) }.onFailure { Log.w(TAG, "sms seen: ${it.message}") } } }
         // Read on the Android phone itself (or by its SMS app): the iPhone follows, at most every 2 s.
         app.sms.changeListener = {
             if (unreadPushPending.compareAndSet(false, true)) work.schedule({
@@ -242,6 +246,7 @@ class Hub(private val app: TetherApp) : ConnectionListener {
         pulseBurst()   // a restart drops the iPhone's session like an app close does
         audioCtl.scheduleWithFixedDelay({ runCatching { audio.reconcile() }.onFailure { Log.e(TAG, "audio reconcile", it) } }, 1, 1, TimeUnit.SECONDS)
         audioCtl.execute { keepHelperWarm() }
+        DialerKeeper.checkSoon(app)
         audioCtl.execute { runCatching { audio.restoreVolume() } }
         // Follow the hotspot / Bluetooth PAN coming and going (the proxy and its PAC answer there only).
         work.scheduleWithFixedDelay({ runCatching { share.refresh() }; runCatching { LinkService.running?.peripheral?.ensureAdvertising() } }, 2, 10, TimeUnit.SECONDS)
@@ -482,21 +487,31 @@ class Hub(private val app: TetherApp) : ConnectionListener {
             // A conversation was read on a client: mark it read here and tell the other devices.
             T.SMS_READ -> bg {
                 val thread = m.b.optLong("thread", -1); val upTo = m.b.optLong("upTo", -1)
+                // REGISTER: the iPhone names the texts it read (a conversation there can be part of a thread shared by
+                // a bulk text); older clients send thread / upTo only.
+                val ids = m.b.optJSONArray("ids")?.let { a -> List(a.length()) { a.optLong(it) }.filter { it > 0 } }.orEmpty()
                 if (thread >= 0 && upTo > 0) {
-                    val pending = app.sms.unreadCount(thread, upTo)
-                    var n = if (dry(c) || pending == 0) 0 else app.sms.markRead(thread, upTo)
+                    val pending = if (ids.isNotEmpty()) app.sms.unreadCountIds(ids) else app.sms.unreadCount(thread, upTo)
+                    val write = { if (ids.isNotEmpty()) app.sms.markReadIds(ids) else app.sms.markRead(thread, upTo) }
+                    var n = if (dry(c) || pending == 0) 0 else write()
                     // Without the WRITE_SMS app-op Android ignores the write silently (0 rows) or refuses it:
                     // grant it through adb and retry once (fresh install, or the default SMS app changed).
                     if (!dry(c) && pending > 0 && n <= 0) {
                         Log.i(TAG, "sms.read: write ignored, granting WRITE_SMS: ${runCatching { Adb.allowSmsWrite(app) }.getOrNull()?.trim()}")
-                        n = app.sms.markRead(thread, upTo)
+                        n = write()
                     }
-                    Log.i(TAG, "sms.read thread=$thread upTo=$upTo -> $n row(s)")
-                    targets().filter { it !== c }.forEach { it.send(Message(T.SMS_READ, JSONObject().put("thread", thread).put("upTo", upTo))) }
+                    Log.i(TAG, "sms.read thread=$thread upTo=$upTo ids=${ids.size} unread=$pending -> $n row(s)")
+                    if (pending > 0) LinkLog.add("read on ${c.name}: $n of $pending text(s) marked read on this phone")
+                    // Samsung Messages keeps its own unread marks: it is told the conversation changed so it re-reads them.
+                    if (!dry(c) && n > 0) bg { SmsAppRefresh.poke(app, thread) }
+                    val fwd = JSONObject().put("thread", thread).put("upTo", upTo)
+                    if (ids.isNotEmpty()) fwd.put("ids", org.json.JSONArray(ids))
+                    targets().filter { it !== c }.forEach { it.send(Message(T.SMS_READ, fwd)) }
                     if (!dry(c)) bg { clearSmsNotices(app.sms.addressesIn(thread)) }
                 }
             }
             T.SMS_DELETE -> bg { deleteSms(c, m) }
+            T.SMS_RESTORE -> bg { restoreSms(c, m) }
             T.CALLS_DELETE -> bg { deleteCalls(c, m) }
             T.LISTS_SET -> bg { setLists(c, m) }
             T.CONTACT_ADD -> bg { addContact(c, m) }
@@ -726,7 +741,7 @@ class Hub(private val app: TetherApp) : ConnectionListener {
     /** SimBridge: one path for every new text, so the iPhone is always woken (it was not when SmsReceiver found it first). */
     private fun pushNewSms(s: app.tether.core.Sms) {
         if (!forwardable(s)) return
-        val rings = s.box == 1 && !app.lists.isMuted(s.thread)
+        val rings = s.box == 1 && !app.lists.isMuted(s.thread) && !app.sms.isRestored(s.id)
         if (rings) { Awake.hold(app, 15_000); LinkLog.add("a new text, ${late(s.date)}"); reach("a new text") }
         val again = app.sms.isAgain(s.id)
         targets(real = !TestGuards.isTestNumber(s.addr)).forEach {
@@ -900,6 +915,29 @@ class Hub(private val app: TetherApp) : ConnectionListener {
      */
     @Volatile private var noticeGrantTried = false
 
+    /**
+     * REGISTER: the SMS app's notification went away on this phone (SmsNoticeListener): the unread texts it stood for
+     * were seen here, so every client marks them read and takes their notifications away (Samsung Messages keeps
+     * "read" to itself, so sms.unread alone missed them). Those of the conversation it named; when it named none
+     * that is known and no SMS notification is left, every unread text of the last two days.
+     */
+    private fun seenOnPhone(s: SmsNoticeListener.Seen) {
+        val since = System.currentTimeMillis() - 2 * 24 * 3600_000L
+        val unread = app.sms.query("type = 1 AND read = 0 AND date > ?", arrayOf(since.toString()), "_id DESC", 300)
+        if (unread.isEmpty()) return
+        var picked = unread.groupBy { SmsNoticeListener.key(it.addr) }.values.filter { l ->
+            val addr = l.first().addr
+            SmsNoticeListener.matches(s.texts, listOf(addr), listOfNotNull(runCatching { app.contacts.nameFor(addr) }.getOrNull()))
+        }.flatten()
+        if (picked.isEmpty() && s.noneLeft && SmsNoticeListener.samsung) picked = unread
+        if (picked.isEmpty()) { Log.i(TAG, "sms notices: one went away, no unread text matched it"); return }
+        for ((thread, l) in picked.groupBy { it.thread }) {
+            broadcast(Message(T.SMS_READ, JSONObject().put("thread", thread).put("upTo", l.maxOf { it.id })
+                .put("ids", JSONArray(l.map { it.id }))))
+        }
+        LinkLog.add("sms seen on this phone (the SMS app's notification went away): ${picked.size} text(s), the iPhone marks them read")
+    }
+
     private fun clearSmsNotices(numbers: List<String>) {
         if (numbers.isEmpty()) return
         runCatching {
@@ -931,6 +969,24 @@ class Hub(private val app: TetherApp) : ConnectionListener {
         c.send(Message(T.SMS_DELETED, body, re = m.id))
         if (body.optBoolean("ok")) targets().filter { it !== c }.forEach { it.send(Message(T.SMS_DELETED, body)) }
         if (body.optBoolean("ok") && numbers.isNotEmpty()) bg { clearSmsNotices(numbers) }
+    }
+
+    /** SimBridge: sms.restore: texts deleted on the iPhone come back here; the answer holds them as Android keeps them now. */
+    private fun restoreSms(c: Connection, m: Message) {
+        val items = m.b.optJSONArray("items")?.let { a -> List(a.length()) { a.getJSONObject(it) } }.orEmpty().take(200).map {
+            Sms(0, 0, it.optString("addr"), it.optString("body"), it.optLong("date"), it.optInt("box", 1), true,
+                if (it.has("sub")) it.getInt("sub") else null)
+        }
+        var back = if (dry(c)) emptyList() else app.sms.restore(items)
+        if (back == null) {
+            Log.i(TAG, "sms.restore refused, granting WRITE_SMS: ${runCatching { Adb.allowSmsWrite(app) }.getOrNull()?.trim()}")
+            back = app.sms.restore(items)
+        }
+        Log.i(TAG, "sms.restore ${items.size} -> ${back?.size ?: "refused"}")
+        val rows = JSONArray(back.orEmpty().map { it.json() })
+        c.send(Message(T.SMS_RESTORED, if (back == null) JSONObject().put("ok", false).put("items", rows).put("err", "Android refused to put the texts back")
+            else JSONObject().put("ok", true).put("items", rows), re = m.id))
+        for (s in back.orEmpty()) targets().filter { it !== c }.forEach { it.send(Message(T.SMS_NEW, JSONObject().put("item", s.json()))) }
     }
 
     /** The deletion itself (also used by the adb test hook); returns the sms.deleted body. */
@@ -1067,6 +1123,8 @@ class Hub(private val app: TetherApp) : ConnectionListener {
     private fun watchdog() {
         audioCtl.execute { keepHelperWarm() }
         bg { lookForNews() }
+        // REGISTER: the default phone app taken back by Samsung's Phone app is given back to REGISTER.
+        DialerKeeper.checkSoon(app)
         if (targets().isNotEmpty()) lastClientSeen = SystemClock.elapsedRealtime()
         for (c in conns) {
             val now = SystemClock.elapsedRealtime()

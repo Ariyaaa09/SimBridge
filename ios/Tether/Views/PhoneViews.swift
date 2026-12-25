@@ -16,6 +16,8 @@ struct RecentsView: View {
 
     @State private var selected = Set<Int64>()
     @State private var editMode: EditMode = .inactive
+    @State private var editingFavourites = false
+    @State private var showsRecordings = false
 
     /// Calls back on the SIM the call used (as Phone does); an entry without one goes by Link › SIM for calls.
     private func callBack(_ e: CallEntry) {
@@ -34,6 +36,15 @@ struct RecentsView: View {
             List(selection: editMode.isEditing ? $selected : nil) {
                 // One plain list, newest first, as in Phone; calls in a row from one number are one line with a count.
                 let rows = days.flatMap(\.rows)
+                if !editMode.isEditing && !missedOnly && search.isEmpty && !searching && model.favourites.contains(where: { !$0.phones.isEmpty }) {
+                    FavouriteCards(open: { card = $0; showsCard = true }, edit: { editingFavourites = true })
+                        .listRowInsets(EdgeInsets(top: 14, leading: 0, bottom: 0, trailing: 0)).listRowSeparator(.hidden)
+                    Text("Recents").font(.v(.title2).weight(.bold))
+                        .padding(.top, 14)
+                        .listRowSeparator(.hidden)
+                        .accessibilityAddTraits(.isHeader)
+                        .accessibilityIdentifier("recents.title")
+                }
                 ForEach(rows) { g in
                     row(g).tag(g.id).listRowSeparator(g.id == rows.first?.id ? .hidden : .automatic, edges: .top)
                 }
@@ -64,6 +75,8 @@ struct RecentsView: View {
             .navigationTitle("Calls")
             .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(isPresented: $showsCard) { CallerCard(number: card, fromCalls: true) }
+            .navigationDestination(isPresented: $showsRecordings) { RecordingsView() }
+            .sheet(isPresented: $editingFavourites) { EditFavouritesView().environment(\.appModel, AppModel.shared) }
             .confirmationDialog(blocking.map { model.displayName($0) } ?? "",
                                 isPresented: Binding(get: { blocking != nil }, set: { if !$0 { blocking = nil } }), titleVisibility: .visible) {
                 if let n = blocking { Button("Block Contact", role: .destructive) { model.setBlocked(n, true) } }
@@ -86,11 +99,13 @@ struct RecentsView: View {
                     } else {
                         Menu {
                             Button { withAnimation { editMode = .active; selected = [] } } label: { Label("Select", systemImage: "checkmark.circle") }
+                                .disabled(model.data.recents.isEmpty)
+                            Button { editingFavourites = true } label: { Label("Edit Favourites", systemImage: "star") }
+                                .accessibilityIdentifier("recents.editFavourites")
                             Button(role: .destructive) { clearing = true } label: { Label("Clear All Recents", systemImage: "trash") }
-                                .disabled(!model.linkState.isConnected)
+                                .disabled(!model.linkState.isConnected || model.data.recents.isEmpty)
                         } label: { Text("Edit").fontWeight(.medium) }
                         .tint(.primary)
-                        .disabled(model.data.recents.isEmpty)
                         .accessibilityIdentifier("recents.edit")
                     }
                 }
@@ -104,6 +119,8 @@ struct RecentsView: View {
                                 Label("All", systemImage: "phone").tag(false)
                                 Label("Missed", systemImage: "phone.arrow.down.left").tag(true)
                             }
+                            Button { showsRecordings = true } label: { Label("Call Recordings", systemImage: "waveform") }
+                                .accessibilityIdentifier("recents.recordings")
                         } label: { Image(systemName: "line.3.horizontal.decrease").accessibilityLabel(Text("Filter")) }
                         .tint(.primary)
                         .accessibilityIdentifier("recents.filter")
@@ -479,6 +496,7 @@ struct CallerCard: View {
                 }
             }
             CallHistoryBox(title: model.displayName(number), calls: model.history([number]), picture: nil)
+            RecordingsBox(numbers: [number], picture: nil)
             Section {
                 Button("New contact") { adding = true }.disabled(!model.linkState.isConnected)
                 Button("Copy") { UIPasteboard.general.string = number }

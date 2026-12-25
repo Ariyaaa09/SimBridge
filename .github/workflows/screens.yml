@@ -59,16 +59,16 @@ jobs:
           max 240 xcrun simctl install "$dev" $app
           max 240 xcrun simctl launch "$dev" "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' $app/Info.plist)" -TetherDemo -TetherDemoQuiet
           sleep 60
-      - name: Unit tests of the photos and the copied contacts
-        timeout-minutes: 12
+      - name: Unit tests
+        timeout-minutes: 20
         if: always()
         working-directory: ios
         run: |
           mkdir -p ../out
           xcodebuild -project Tether.xcodeproj -scheme Tether -destination "id=$dev" -derivedDataPath build -skipMacroValidation \
-            CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS=$(uname -m) test-without-building -only-testing:TetherTests/ContactPhotosTests -only-testing:TetherTests/ContactsMirrorTests -only-testing:TetherTests/NewsTests -only-testing:TetherTests/AppModelReceivedTests > all.txt 2>&1 || true
+            CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS=$(uname -m) test-without-building -only-testing:TetherTests > all.txt 2>&1 || true
           { grep -E "error:|' failed" all.txt || true; grep -E "Executed|Failed|Timed" all.txt | tail -8; } | cut -c1-500 | tee ../out/tests.txt
-      - name: The call screen's buttons, used
+      - name: The screens, used
         if: always()
         timeout-minutes: 30
         working-directory: ios
@@ -76,7 +76,7 @@ jobs:
           mkdir -p ../out
           for i in 1 2; do
             TEST_RUNNER_SHOTS="$(cd ../out && pwd)" xcodebuild -project Tether.xcodeproj -scheme TetherUI -destination "id=$dev" -derivedDataPath build -skipMacroValidation \
-              CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS=$(uname -m) test-without-building -only-testing:TetherUITests/CallScreenUITests > ui$i.txt 2>&1 || true
+              CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS=$(uname -m) test-without-building -only-testing:TetherUITests/FoldersUITests -only-testing:TetherUITests/CallScreenUITests > ui$i.txt 2>&1 || true
             grep -E "error|Test Case|Executed|Failed|Timed|[Tt]imeout" ui$i.txt | grep -v IDELaunchParameters | cut -c1-400 | tail -60 | tee ../out/uitests.txt
             grep -q 'Test Case' ui$i.txt && break
           done
@@ -85,7 +85,7 @@ jobs:
         if: always()
         run: |
           set -o pipefail
-          cd ios/TetherCore && swift test --filter 'WakeBeaconTests|PersonPictureTests|AudioRoute' 2>&1 | tail -25
+          cd ios/TetherCore && swift test --filter 'WakeBeaconTests|PersonPictureTests|AudioRoute|AdText|RecordingMix|SharedThreads|Contract' 2>&1 | tail -25
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: screens, path: out }

@@ -42,6 +42,7 @@ object T {
     const val SELFTEST = "selftest"; const val SELFTEST_RESULT = "selftest.result"
     const val NET_GET = "net.get"; const val NET_SET = "net.set"; const val NET_STATE = "net.state"
     const val SMS_DELETE = "sms.delete"; const val SMS_DELETED = "sms.deleted"
+    const val SMS_RESTORE = "sms.restore"; const val SMS_RESTORED = "sms.restored"
     const val CALLS_DELETE = "calls.delete"; const val CALLS_DELETED = "calls.deleted"
     const val LISTS_SET = "lists.set"; const val LISTS = "lists"; const val SYNC_IDS = "sync.ids"
     const val USSD_SEND = "ussd.send"; const val USSD_RESULT = "ussd.result"; const val USSD_REPLY = "ussd.reply"; const val USSD_CANCEL = "ussd.cancel"

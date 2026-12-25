@@ -104,11 +104,13 @@ final class Router {
     @PerceptionIgnored var linkWaitTries = 16
 
     /// Dials at once if the link comes up within a few seconds, else asks.
-    func callNow(_ number: String) {
+    /// `sub`: the SIM to use (a missed call is called back on the SIM it came to).
+    func callNow(_ number: String, sub: Int? = nil) {
         Task { @MainActor in
             let m = AppModel.shared
             for _ in 0..<linkWaitTries where !m.linkState.isConnected { try? await Task.sleep(for: .milliseconds(500)) }
-            if m.linkState.isConnected && m.callScreen == nil { m.call(number) } else { ask(number) }
+            guard m.linkState.isConnected && m.callScreen == nil else { ask(number); return }
+            if let sub, m.sims.contains(where: { $0.sub == sub }) { m.dial(number, sub: sub) } else { m.call(number) }
         }
     }
 
@@ -157,6 +159,7 @@ struct TetherApp: App {
             .onAppear {
                 AppTheme.apply(); UpdateCheck.shared.checkIfDue()
                 AppLock.shared.update()
+                CallRecordings.shared.finishOld()
                 #if DEBUG
                 if ProcessInfo.processInfo.arguments.contains("-TetherDemoLock") { AppLock.shared.demo() }
                 #endif

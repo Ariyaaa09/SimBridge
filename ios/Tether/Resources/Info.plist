@@ -54,6 +54,21 @@
 	<string>با انتخاب «همیشه»، iOS می‌تواند بعد از بستن برنامه، وقتی گوشی اندروید نزدیک است آن را دوباره باز کند. موقعیت شما هیچ‌وقت خوانده یا فرستاده نمی‌شود.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>صدای شما در طول تماس به گوشی اندروید فرستاده می‌شود.</string>
+	<key>INAlternativeAppNames</key>
+	<array>
+		<dict>
+			<key>INAlternativeAppName</key>
+			<string>Bridge</string>
+			<key>INAlternativeAppNamePronunciationHint</key>
+			<string>bridge</string>
+		</dict>
+		<dict>
+			<key>INAlternativeAppName</key>
+			<string>SimBridge</string>
+			<key>INAlternativeAppNamePronunciationHint</key>
+			<string>sim bridge</string>
+		</dict>
+	</array>
 	<key>NSUserActivityTypes</key>
 	<array>
 		<string>INSendMessageIntent</string>

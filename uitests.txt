@@ -1,0 +1,40 @@
+Test Case '-[TetherUITests.CallScreenUITests testActiveCallShowsItsButtons]' started.
+Test Case '-[TetherUITests.CallScreenUITests testActiveCallShowsItsButtons]' passed (65.664 seconds).
+Test Case '-[TetherUITests.CallScreenUITests testAudioMenuWithHeadsetAndCar]' started.
+Test Case '-[TetherUITests.CallScreenUITests testAudioMenuWithHeadsetAndCar]' passed (24.834 seconds).
+Test Case '-[TetherUITests.CallScreenUITests testBusyCall]' started.
+Test Case '-[TetherUITests.CallScreenUITests testBusyCall]' passed (19.505 seconds).
+Test Case '-[TetherUITests.CallScreenUITests testCallFailed]' started.
+Test Case '-[TetherUITests.CallScreenUITests testCallFailed]' passed (15.268 seconds).
+Test Case '-[TetherUITests.CallScreenUITests testCallKeypadTypesDigitsAndHides]' started.
+Test Case '-[TetherUITests.CallScreenUITests testCallKeypadTypesDigitsAndHides]' passed (23.409 seconds).
+Test Case '-[TetherUITests.CallScreenUITests testContactsButtonOpensContacts]' started.
+Test Case '-[TetherUITests.CallScreenUITests testContactsButtonOpensContacts]' passed (85.390 seconds).
+Test Case '-[TetherUITests.CallScreenUITests testDialingCallHoldIsOff]' started.
+Test Case '-[TetherUITests.CallScreenUITests testDialingCallHoldIsOff]' passed (23.484 seconds).
+Test Case '-[TetherUITests.CallScreenUITests testEndClosesTheCallScreen]' started.
+Test Case '-[TetherUITests.CallScreenUITests testEndClosesTheCallScreen]' passed (18.591 seconds).
+Test Case '-[TetherUITests.CallScreenUITests testHideCallScreenThenReturnToCall]' started.
+Test Case '-[TetherUITests.CallScreenUITests testHideCallScreenThenReturnToCall]' passed (32.965 seconds).
+Test Case '-[TetherUITests.CallScreenUITests testMenusLeaveTheButtonsAsTheyWere]' started.
+Test Case '-[TetherUITests.CallScreenUITests testMenusLeaveTheButtonsAsTheyWere]' passed (52.802 seconds).
+Test Case '-[TetherUITests.CallScreenUITests testNoCallAudioNotice]' started.
+Test Case '-[TetherUITests.CallScreenUITests testNoCallAudioNotice]' passed (13.090 seconds).
+Test Case '-[TetherUITests.CallScreenUITests testSpeakerAndMuteCanBeTapped]' started.
+Test Case '-[TetherUITests.CallScreenUITests testSpeakerAndMuteCanBeTapped]' passed (16.207 seconds).
+	 Executed 12 tests, with 0 failures (0 unexpected) in 391.209 (391.233) seconds
+Test Case '-[TetherUITests.FoldersUITests testDraftsFilter]' started.
+Test Case '-[TetherUITests.FoldersUITests testDraftsFilter]' passed (24.188 seconds).
+Test Case '-[TetherUITests.FoldersUITests testFavouritesOnCalls]' started.
+Test Case '-[TetherUITests.FoldersUITests testFavouritesOnCalls]' passed (69.153 seconds).
+Test Case '-[TetherUITests.FoldersUITests testRecentlyDeleted]' started.
+Test Case '-[TetherUITests.FoldersUITests testRecentlyDeleted]' passed (48.167 seconds).
+Test Case '-[TetherUITests.FoldersUITests testRecordingACall]' started.
+Test Case '-[TetherUITests.FoldersUITests testRecordingACall]' passed (34.833 seconds).
+Test Case '-[TetherUITests.FoldersUITests testRecordingsList]' started.
+Test Case '-[TetherUITests.FoldersUITests testRecordingsList]' passed (28.103 seconds).
+Test Case '-[TetherUITests.FoldersUITests testSpamFolder]' started.
+Test Case '-[TetherUITests.FoldersUITests testSpamFolder]' passed (57.047 seconds).
+	 Executed 6 tests, with 0 failures (0 unexpected) in 261.492 (261.499) seconds
+	 Executed 18 tests, with 0 failures (0 unexpected) in 652.701 (652.738) seconds
+	 Executed 18 tests, with 0 failures (0 unexpected) in 652.701 (652.739) seconds

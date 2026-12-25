@@ -1,0 +1,1 @@
+xcodebuild: error: missing value for key 'id' of option 'Destination'

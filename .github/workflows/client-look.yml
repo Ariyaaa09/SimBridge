@@ -1,0 +1,23 @@
+name: Client pictures
+on:
+  push:
+    branches: [posters]
+permissions:
+  contents: write
+env:
+  TETHER_MAVEN_CENTRAL_MIRROR: https://maven-central.storage-download.googleapis.com/maven2/
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: "17" }
+      - uses: gradle/actions/setup-gradle@v6
+      - working-directory: android
+        env: { SHOTS: "${{ github.workspace }}/look" }
+        run: ./gradlew --console=plain :client:testDebugUnitTest --tests '*PicturesTest*'
+      - run: |
+          git config user.name SimBridge && git config user.email simbridge@localhost
+          git add look && git commit -q -m "Client pictures" && git push -q origin HEAD:posters

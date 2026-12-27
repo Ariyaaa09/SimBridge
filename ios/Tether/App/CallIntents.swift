@@ -93,6 +93,23 @@ struct CallPersonIntent: AppIntent {
     }
 }
 
+/// SimBridge: the photo behind calls, for a shortcut that knows the wallpaper (iOS gives it to no app by itself).
+struct SetCallBackgroundIntent: AppIntent {
+    static let title: LocalizedStringResource = "Set Call Background"
+    static let description = IntentDescription("Puts a photo, blurred, behind the calls of people without a poster.")
+
+    @Parameter(title: "Photo", supportedTypeIdentifiers: ["public.image"])
+    var photo: IntentFile
+
+    static var parameterSummary: some ParameterSummary { Summary("Set the call background to \(\.$photo)") }
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        guard await CallBackground.shared.choose(photo.data) else { throw $photo.needsValueError("That is not a photo.") }
+        return .result()
+    }
+}
+
 extension AppModel {
     var siriPeople: [Contact] { CallPerson.order(data.contacts, favourites: favourites.map(\.id), recents: data.recents) }
 

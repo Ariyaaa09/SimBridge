@@ -120,6 +120,8 @@ extension AppModel {
             var look = PersonPicture.Look.suggestions[4]; look.emoji = "🎧"
             setPicture(.set(PictureDraft(picture: PersonPicture(look: look), avatar: look.image(name: ""))), id: 1, name: "Daniel Brooks", phones: [Phone(n: "+15550102")])
         }
+        // -TetherDemoWallpaper: a made-up wallpaper behind calls.
+        if args.contains("-TetherDemoWallpaper") { Task { await CallBackground.shared.choose(CallBackground.demo) } }
         // -TetherDemoMessages opens the Messages tab, -TetherDemoThread the first conversation,
         // -TetherDemoNotify posts a sample SMS notification.
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) {   // after the root view has picked its first tab

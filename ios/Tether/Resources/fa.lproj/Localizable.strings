@@ -603,3 +603,13 @@
 "Color Wash" = "رنگ‌مایه";
 "Weight" = "ضخامت";
 "Shade" = "پررنگی";
+
+/* 2.6.0: the wallpaper behind calls */
+"Call Background" = "پس‌زمینهٔ تماس";
+"Choose the photo of your wallpaper. It is blurred like behind the iPhone's own calls." = "عکس والپیپرتان را انتخاب کنید. مثل پشت تماس‌های خود آیفون تار می‌شود.";
+"This is how a call looks." = "صفحهٔ تماس این شکلی می‌شود.";
+"Choose Wallpaper" = "انتخاب والپیپر";
+"Change Wallpaper" = "تغییر والپیپر";
+"Use My Wallpaper" = "استفاده از والپیپر من";
+"iOS does not let apps read the wallpaper: when you change it, choose it here again. People with a poster keep their poster." = "iOS به برنامه‌ها اجازهٔ خواندن والپیپر را نمی‌دهد: هر وقت عوضش کردید، اینجا هم دوباره انتخابش کنید. کسانی که پوستر دارند پوستر خودشان را نشان می‌دهند.";
+"Set Call Background" = "تنظیم پس‌زمینهٔ تماس";

@@ -557,3 +557,13 @@
 "Color Wash" = "Color Wash";
 "Weight" = "Weight";
 "Shade" = "Shade";
+
+/* 2.6.0: the wallpaper behind calls */
+"Call Background" = "Call Background";
+"Choose the photo of your wallpaper. It is blurred like behind the iPhone's own calls." = "Choose the photo of your wallpaper. It is blurred like behind the iPhone's own calls.";
+"This is how a call looks." = "This is how a call looks.";
+"Choose Wallpaper" = "Choose Wallpaper";
+"Change Wallpaper" = "Change Wallpaper";
+"Use My Wallpaper" = "Use My Wallpaper";
+"iOS does not let apps read the wallpaper: when you change it, choose it here again. People with a poster keep their poster." = "iOS does not let apps read the wallpaper: when you change it, choose it here again. People with a poster keep their poster.";
+"Set Call Background" = "Set Call Background";

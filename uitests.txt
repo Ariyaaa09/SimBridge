@@ -1,0 +1,13 @@
+Test Case '-[TetherUITests.KeypadPasteUITests testKeypadCopyAndPasteACode]' started.
+Test Case '-[TetherUITests.KeypadPasteUITests testKeypadCopyAndPasteACode]' passed (62.817 seconds).
+Test Case '-[TetherUITests.KeypadPasteUITests testKeypadNamesTheSimAndChangesIt]' started.
+Test Case '-[TetherUITests.KeypadPasteUITests testKeypadNamesTheSimAndChangesIt]' passed (38.144 seconds).
+Test Case '-[TetherUITests.KeypadPasteUITests testKeypadPastesANumberOutOfACopiedText]' started.
+Test Case '-[TetherUITests.KeypadPasteUITests testKeypadPastesANumberOutOfACopiedText]' passed (21.645 seconds).
+Test Case '-[TetherUITests.KeypadPasteUITests testKeypadSaysThatThePhoneIsAway]' started.
+Test Case '-[TetherUITests.KeypadPasteUITests testKeypadSaysThatThePhoneIsAway]' passed (15.012 seconds).
+Test Case '-[TetherUITests.KeypadPasteUITests testTheStatusIsOnTopOfTheSettings]' started.
+Test Case '-[TetherUITests.KeypadPasteUITests testTheStatusIsOnTopOfTheSettings]' passed (17.785 seconds).
+	 Executed 5 tests, with 0 failures (0 unexpected) in 155.403 (155.415) seconds
+	 Executed 5 tests, with 0 failures (0 unexpected) in 155.403 (155.416) seconds
+	 Executed 5 tests, with 0 failures (0 unexpected) in 155.403 (155.418) seconds

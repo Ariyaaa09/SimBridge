@@ -306,15 +306,8 @@ struct KeypadView: View {
                     .lineLimit(1).minimumScaleFactor(0.5)
                     .environment(\.layoutDirection, .leftToRight)
                     .accessibilityIdentifier("keypad.number")
-                    .contentShape(Rectangle())
-                    .contextMenu {
-                        Button { if let s = UIPasteboard.general.string { number = PhoneNumber.digits(s) } } label: {
-                            Label("Paste", systemImage: "doc.on.clipboard")
-                        }
-                        if !number.isEmpty {
-                            Button { UIPasteboard.general.string = number } label: { Label("Copy", systemImage: "doc.on.doc") }
-                        }
-                    }
+                    .accessibilityAction(named: Text("Paste")) { if let s = UIPasteboard.general.string { paste(s) } }
+                    .accessibilityAction(named: Text("Copy")) { if !number.isEmpty { UIPasteboard.general.string = number } }
                 Group {
                     if let name = model.name(for: number), !number.isEmpty {
                         Text(name).foregroundStyle(.secondary)
@@ -324,6 +317,8 @@ struct KeypadView: View {
                 }
                 .font(.v(.callout))
             }
+            .frame(maxWidth: .infinity)
+            .overlay { NumberEditMenu(number: number, paste: paste) }
             .padding(.horizontal, 32)
             .padding(.top, max(0, screen.height * 0.102 - area.minY))
             Spacer(minLength: 0)
@@ -379,6 +374,12 @@ struct KeypadView: View {
             .padding(.bottom, max(8, area.maxY - screen.height * 0.834))
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    /// The number in what was copied takes the place of the typed one.
+    private func paste(_ copied: String) {
+        let n = PhoneNumber.dialable(copied)
+        if n.isEmpty { model.flash(String(localized: "There is no number in the copied text.")) } else { number = n; longPressedZero = false }
     }
 
     /// A number from a link the owner did not call yet (cancelled, or the Android phone was not connected).

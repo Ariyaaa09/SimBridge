@@ -608,3 +608,6 @@
 "First color" = "First color";
 "Second color" = "Second color";
 "Clear Sky" = "Clear Sky";
+
+/* 2.6.1: paste on the Keypad */
+"There is no number in the copied text." = "There is no number in the copied text.";

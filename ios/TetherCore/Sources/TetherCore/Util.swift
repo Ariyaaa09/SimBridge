@@ -238,6 +238,23 @@ public enum PhoneNumber {
         OTPExtractor.normalizeDigits(s).filter { $0.isNumber || $0 == "+" }
     }
 
+    /// What a copied text puts on the Keypad: a number in any notation or a carrier code (*140#) as it is, and out of a
+    /// longer text the first code or number in it. Empty when there is none.
+    public static func dialable(_ copied: String) -> String {
+        // Direction marks and half spaces come along when a number is copied out of a Persian text.
+        var t = OTPExtractor.normalizeDigits(copied)
+        t = String(String.UnicodeScalarView(t.unicodeScalars.filter { $0.properties.generalCategory != .format })).trimmingCharacters(in: .whitespacesAndNewlines)
+        if t.lowercased().hasPrefix("tel:") { t = String(t.dropFirst(4)) }
+        func dials(_ c: Character) -> Bool { ("0"..."9").contains(c) || c == "+" || c == "*" || c == "#" }
+        let between: Set<Character> = [" ", "\u{A0}", "\u{202F}", "-", "\u{2010}", "\u{2011}", "\u{2012}", "\u{2013}", "(", ")", ".", "/"]
+        if t.allSatisfy({ dials($0) || between.contains($0) }) {
+            let n = t.filter(dials)
+            return n.contains(where: \.isNumber) ? n : ""
+        }
+        if let r = t.range(of: "[*#][0-9*#]*[0-9][0-9*#]*#", options: .regularExpression) { return String(t[r]) }
+        return DialLink.findNumber(in: t) ?? ""
+    }
+
     /// Last 9 digits; good enough to match "+98912…" with "0912…".
     public static func matchKey(_ s: String) -> String {
         let d = digits(s).filter(\.isNumber)

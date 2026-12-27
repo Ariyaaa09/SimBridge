@@ -80,7 +80,8 @@ final class KeypadPasteUITests: TetherUITestCase {
         launch(["-TetherDemoSettings"])
         let status = wait(element("link.status"), "no status on top of the settings")
         XCTAssertTrue(status.isHittable)
-        for part in ["Connected", "Carrier A", "Carrier B", "82"] { XCTAssertTrue(status.label.contains(part), "\(part): \(status.label)") }
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Connected'")).firstMatch.exists)
+        for part in ["Carrier A", "Carrier B", "82"] { XCTAssertTrue(status.label.contains(part), "\(part): \(status.label)") }
         sleep(1); shot("settings-top")
     }
 }

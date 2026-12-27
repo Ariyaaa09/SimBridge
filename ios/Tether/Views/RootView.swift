@@ -214,20 +214,18 @@ extension AppModel {
     }
 }
 
-/// Settings, in the card at the top: the link, the SIMs' carriers and signal, and the battery of the Android phone (over
-/// the Keypad until 2.6.1).
+/// Settings, in the card at the top: the SIMs' carriers and signal, and the battery of the Android phone (over the Keypad
+/// until 2.6.1).
 struct PhoneStatusRow: View {
     @Environment(\.appModel) private var model
 
     var body: some View { WithPerceptionTracking { bodyContent } }
 
     @ViewBuilder private var bodyContent: some View {
-        HStack(spacing: 10) {
-            Circle().fill(model.linkColor).frame(width: 8, height: 8)
-            Text(model.linkText).font(.v(.caption).weight(.semibold)).lineLimit(1)
-            Spacer(minLength: 4)
-            if let s = model.status, model.linkState.isConnected || AppModel.demoMode {
-                ForEach(s.sims) { sim in SimStatus(sim: sim, showName: s.sims.count > 1) }
+        HStack(spacing: 16) {
+            if let s = model.status {
+                ForEach(s.sims) { sim in SimStatus(sim: sim) }
+                Spacer(minLength: 0)
                 HStack(spacing: 2) {
                     Image(systemName: s.charging ? "battery.100.bolt" : batteryIcon(s.battery))
                     Text("\(s.battery)%").font(.v(.caption2).monospacedDigit())

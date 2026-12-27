@@ -34,7 +34,10 @@ struct LinkView: View {
                                 .frame(width: 48)
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(model.peerName).font(.v(.headline))
-                                Text(stateLine).font(.v(.subheadline)).foregroundStyle(.secondary)
+                                HStack(spacing: 7) {
+                                    Circle().fill(model.linkColor).frame(width: 8, height: 8).accessibilityHidden(true)
+                                    Text(stateLine).font(.v(.subheadline)).foregroundStyle(.secondary)
+                                }
                                 if model.linkState == .searching {
                                     Text("Open SimBridge on the Android phone and check that Bluetooth is enabled on both devices.")
                                         .font(.v(.footnote))
@@ -44,7 +47,7 @@ struct LinkView: View {
                         }
                         .padding(.vertical, 6)
                         .accessibilityIdentifier("link.peer")
-                        if model.status != nil { PhoneStatusRow() }
+                        if model.status != nil && (model.linkState.isConnected || AppModel.demoMode) { PhoneStatusRow() }
                     }
 
                     Section {

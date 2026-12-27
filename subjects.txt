@@ -1,0 +1,6 @@
+/Users/runner/Library/Developer/CoreSimulator/Devices/A66857B3-93B2-4247-BE12-745766188F35/data/Media/DCIM/100APPLE/IMG_0006.HEIC 4032 3024 mask 4032 3024 float true labels8 true subjects 1
+/Users/runner/Library/Developer/CoreSimulator/Devices/A66857B3-93B2-4247-BE12-745766188F35/data/Media/DCIM/100APPLE/IMG_0001.JPG 4288 2848 mask 4288 2848 float true labels8 true subjects 1
+nothing in /Users/runner/Library/Developer/CoreSimulator/Devices/A66857B3-93B2-4247-BE12-745766188F35/data/Media/DCIM/100APPLE/IMG_0003.JPG
+/Users/runner/Library/Developer/CoreSimulator/Devices/A66857B3-93B2-4247-BE12-745766188F35/data/Media/DCIM/100APPLE/IMG_0002.JPG 4288 2848 mask 4288 2848 float true labels8 true subjects 1
+nothing in /Users/runner/Library/Developer/CoreSimulator/Devices/A66857B3-93B2-4247-BE12-745766188F35/data/Media/DCIM/100APPLE/IMG_0005.JPG
+nothing in /Users/runner/Library/Developer/CoreSimulator/Devices/A66857B3-93B2-4247-BE12-745766188F35/data/Media/DCIM/100APPLE/IMG_0004.JPG

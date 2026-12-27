@@ -1,0 +1,60 @@
+Test Case '-[TetherUITests.FoldersUITests testRecordingsList]' started.
+Test Case '-[TetherUITests.FoldersUITests testRecordingsList]' passed (23.244 seconds).
+Test Case '-[TetherUITests.FoldersUITests testSpamFolder]' started.
+Test Case '-[TetherUITests.FoldersUITests testSpamFolder]' passed (48.916 seconds).
+	 Executed 6 tests, with 0 failures (0 unexpected) in 218.735 (218.746) seconds
+Test Case '-[TetherUITests.KeypadPasteUITests testKeypadCopyAndPasteACode]' started.
+Test Case '-[TetherUITests.KeypadPasteUITests testKeypadCopyAndPasteACode]' passed (44.139 seconds).
+Test Case '-[TetherUITests.KeypadPasteUITests testKeypadNamesTheSimAndChangesIt]' started.
+Test Case '-[TetherUITests.KeypadPasteUITests testKeypadNamesTheSimAndChangesIt]' passed (29.212 seconds).
+Test Case '-[TetherUITests.KeypadPasteUITests testKeypadPastesANumberOutOfACopiedText]' started.
+Test Case '-[TetherUITests.KeypadPasteUITests testKeypadPastesANumberOutOfACopiedText]' passed (18.817 seconds).
+Test Case '-[TetherUITests.KeypadPasteUITests testKeypadSaysThatThePhoneIsAway]' started.
+Test Case '-[TetherUITests.KeypadPasteUITests testKeypadSaysThatThePhoneIsAway]' passed (13.823 seconds).
+Test Case '-[TetherUITests.KeypadPasteUITests testTheStatusIsOnTopOfTheSettings]' started.
+Test Case '-[TetherUITests.KeypadPasteUITests testTheStatusIsOnTopOfTheSettings]' passed (20.912 seconds).
+	 Executed 5 tests, with 0 failures (0 unexpected) in 126.902 (126.908) seconds
+Test Case '-[TetherUITests.PinsUITests testAColourAndASuggestion]' started.
+Test Case '-[TetherUITests.PinsUITests testAColourAndASuggestion]' passed (39.995 seconds).
+Test Case '-[TetherUITests.PinsUITests testAPhotoAsBackground]' started.
+Test Case '-[TetherUITests.PinsUITests testAPhotoAsBackground]' passed (38.432 seconds).
+Test Case '-[TetherUITests.PinsUITests testBackgroundsFromTheName]' started.
+Test Case '-[TetherUITests.PinsUITests testBackgroundsFromTheName]' passed (83.859 seconds).
+Test Case '-[TetherUITests.PinsUITests testEditPins]' started.
+Test Case '-[TetherUITests.PinsUITests testEditPins]' passed (42.820 seconds).
+Test Case '-[TetherUITests.PinsUITests testOtherBackgrounds]' started.
+Test Case '-[TetherUITests.PinsUITests testOtherBackgrounds]' passed (105.968 seconds).
+Test Case '-[TetherUITests.PinsUITests testPinByHoldingAndUnpin]' started.
+Test Case '-[TetherUITests.PinsUITests testPinByHoldingAndUnpin]' passed (44.686 seconds).
+Test Case '-[TetherUITests.PinsUITests testPinBySwiping]' started.
+Test Case '-[TetherUITests.PinsUITests testPinBySwiping]' passed (17.052 seconds).
+Test Case '-[TetherUITests.PinsUITests testPinnedOnesStandOnTopAndOpen]' started.
+Test Case '-[TetherUITests.PinsUITests testPinnedOnesStandOnTopAndOpen]' passed (42.268 seconds).
+Test Case '-[TetherUITests.PinsUITests testPinsInPersian]' started.
+Test Case '-[TetherUITests.PinsUITests testPinsInPersian]' passed (10.617 seconds).
+Test Case '-[TetherUITests.PinsUITests testSearchFindsPeopleFirstAndOpensThem]' started.
+Test Case '-[TetherUITests.PinsUITests testSearchFindsPeopleFirstAndOpensThem]' passed (45.087 seconds).
+Test Case '-[TetherUITests.PinsUITests testSearchShowsTheTextAroundTheWord]' started.
+Test Case '-[TetherUITests.PinsUITests testSearchShowsTheTextAroundTheWord]' passed (20.785 seconds).
+Test Case '-[TetherUITests.PinsUITests testTheKeyboardOverABackground]' started.
+Test Case '-[TetherUITests.PinsUITests testTheKeyboardOverABackground]' passed (19.697 seconds).
+Test Case '-[TetherUITests.PinsUITests testTheMenuOfOneAmongMany]' started.
+Test Case '-[TetherUITests.PinsUITests testTheMenuOfOneAmongMany]' passed (17.288 seconds).
+Test Case '-[TetherUITests.PinsUITests testTheMenuOfTheSecondFavourite]' started.
+Test Case '-[TetherUITests.PinsUITests testTheMenuOfTheSecondFavourite]' passed (35.597 seconds).
+Test Case '-[TetherUITests.PinsUITests testThePersonBehindTheName]' started.
+Test Case '-[TetherUITests.PinsUITests testThePersonBehindTheName]' passed (52.284 seconds).
+	 Executed 15 tests, with 0 failures (0 unexpected) in 616.435 (616.451) seconds
+Test Case '-[TetherUITests.PosterUITests testDoneShowsItInACall]' started.
+Test Case '-[TetherUITests.PosterUITests testDoneShowsItInACall]' passed (24.729 seconds).
+Test Case '-[TetherUITests.PosterUITests testEveryStyleBySwiping]' started.
+Test Case '-[TetherUITests.PosterUITests testEveryStyleBySwiping]' passed (111.007 seconds).
+Test Case '-[TetherUITests.PosterUITests testFontAndColor]' started.
+Test Case '-[TetherUITests.PosterUITests testFontAndColor]' passed (47.567 seconds).
+Test Case '-[TetherUITests.PosterUITests testTheMenuAndSolidBackground]' started.
+Test Case '-[TetherUITests.PosterUITests testTheMenuAndSolidBackground]' passed (63.396 seconds).
+Test Case '-[TetherUITests.PosterUITests testThePosterInACall]' started.
+Test Case '-[TetherUITests.PosterUITests testThePosterInACall]' passed (37.831 seconds).
+	 Executed 5 tests, with 0 failures (0 unexpected) in 284.529 (284.538) seconds
+	 Executed 47 tests, with 0 failures (0 unexpected) in 1667.765 (1667.830) seconds
+	 Executed 47 tests, with 0 failures (0 unexpected) in 1667.765 (1667.832) seconds

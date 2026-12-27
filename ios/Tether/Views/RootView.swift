@@ -34,8 +34,6 @@ struct RootView: View {
             ReturnToCallBanner()
             RemoteCallBanner()
             LinkHealthBanner()
-            // The carrier, signal and battery of the SIM phone, on the Keypad only (Settings has them in full).
-            if model.isPaired && router.tab == .keypad { StatusStrip() }
             tabs(router: $router.tab)
         }
         .overlay(alignment: .bottom) {
@@ -193,16 +191,40 @@ struct RemoteCallBanner: View {
     }
 }
 
-/// Thin strip at the top: link state, battery and carrier of the Android phone.
-struct StatusStrip: View {
+extension AppModel {
+    /// The link to the Android phone in a word or two.
+    var linkText: LocalizedStringKey {
+        switch linkState {
+        case .connected: "Connected"
+        case .connecting, .handshaking: "Connecting…"
+        case .poweredOff: "Bluetooth is off"
+        case .unauthorized: "Bluetooth not allowed"
+        case .unpaired: "Not paired"
+        case .searching: isPaired ? "Searching…" : "Not paired"
+        }
+    }
+
+    var linkColor: Color {
+        switch linkState {
+        case .connected: .green
+        case .connecting, .handshaking: .orange
+        case .searching: isPaired ? .orange : .gray
+        default: isPaired ? .red : .gray
+        }
+    }
+}
+
+/// Settings, in the card at the top: the link, the SIMs' carriers and signal, and the battery of the Android phone (over
+/// the Keypad until 2.6.1).
+struct PhoneStatusRow: View {
     @Environment(\.appModel) private var model
 
     var body: some View { WithPerceptionTracking { bodyContent } }
 
     @ViewBuilder private var bodyContent: some View {
         HStack(spacing: 10) {
-            Circle().fill(dotColor).frame(width: 8, height: 8)
-            Text(stateText).font(.v(.caption).weight(.semibold))
+            Circle().fill(model.linkColor).frame(width: 8, height: 8)
+            Text(model.linkText).font(.v(.caption).weight(.semibold)).lineLimit(1)
             Spacer(minLength: 4)
             if let s = model.status, model.linkState.isConnected || AppModel.demoMode {
                 ForEach(s.sims) { sim in SimStatus(sim: sim, showName: s.sims.count > 1) }
@@ -213,36 +235,9 @@ struct StatusStrip: View {
                 .foregroundStyle(s.battery <= 15 && !s.charging ? .red : .secondary)
             }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 6)
-        .background(stripBackground)
-    }
-
-    private var dotColor: Color {
-        switch model.linkState {
-        case .connected: .green
-        case .connecting, .handshaking: .orange
-        case .searching: model.isPaired ? .orange : .gray
-        default: model.isPaired ? .red : .gray
-        }
-    }
-
-    private var stripBackground: Color {
-        if model.isPaired, !model.linkState.isConnected, model.linkState != .searching {
-            return Color.red.opacity(0.12)
-        }
-        return .clear
-    }
-
-    private var stateText: LocalizedStringKey {
-        switch model.linkState {
-        case .connected: "Connected"
-        case .connecting, .handshaking: "Connecting…"
-        case .poweredOff: "Bluetooth is off"
-        case .unauthorized: "Bluetooth not allowed"
-        case .unpaired: "Not paired"
-        case .searching: model.isPaired ? "Searching…" : "Not paired"
-        }
+        .minimumScaleFactor(0.7)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("link.status")
     }
 
     private func batteryIcon(_ p: Int) -> String {
@@ -256,7 +251,7 @@ struct StatusStrip: View {
     }
 }
 
-/// One SIM in the status strip: bars, network type (5G / LTE+ / H+ …), roaming, or "No service".
+/// One SIM of the Android phone: bars, network type (5G / LTE+ / H+ …), roaming, or "No service".
 struct SimStatus: View {
     let sim: SimInfo
     var showName = true

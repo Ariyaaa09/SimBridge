@@ -1,7 +1,7 @@
 import UIKit
 import XCTest
 
-/// Copy and Paste on the Keypad (NumberEditMenu).
+/// Copy and Paste on the Keypad (NumberEditMenu), and the SIM named above it (KeypadLine).
 final class KeypadPasteUITests: TetherUITestCase {
     private func shot(_ name: String) {
         guard let dir = ProcessInfo.processInfo.environment["SHOTS"] else { return }
@@ -47,5 +47,40 @@ final class KeypadPasteUITests: TetherUITestCase {
         // And typing goes on after it.
         tap(element("keypad.delete"))
         XCTAssertEqual(element("keypad.number").label, "*140")
+    }
+
+    /// The line stands above the number; a tap lists both SIMs, and the call takes the chosen one.
+    func testKeypadNamesTheSimAndChangesIt() {
+        launch()
+        openTab("Keypad")
+        let line = wait(element("keypad.line"), "no SIM above the keypad")
+        XCTAssertTrue(line.label.contains("Personal"), line.label)
+        XCTAssertFalse(text("Connected").exists, "the status is still over the keypad")
+        sleep(1); shot("keypad")
+        tap(line)
+        let work = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Work'")).firstMatch
+        wait(work, "the menu does not list the other SIM")
+        sleep(1); shot("keypad-sims")
+        work.tap()
+        XCTAssertEqual(XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "label CONTAINS 'Work'"), evaluatedWith: element("keypad.line"))], timeout: timeout), .completed)
+        for k in ["1", "2", "3"] { tap(element("key.\(k)")) }
+        sleep(1); shot("keypad-number")
+        tap(element("keypad.call"))
+        wait(element("incall.end"))
+    }
+
+    func testKeypadSaysThatThePhoneIsAway() {
+        launch(linked: false)
+        openTab("Keypad")
+        wait(element("key.1"))
+        sleep(1); shot("keypad-away")
+    }
+
+    func testTheStatusIsOnTopOfTheSettings() {
+        launch(["-TetherDemoSettings"])
+        let status = wait(element("link.status"), "no status on top of the settings")
+        XCTAssertTrue(status.isHittable)
+        for part in ["Connected", "Carrier A", "Carrier B", "82"] { XCTAssertTrue(status.label.contains(part), "\(part): \(status.label)") }
+        sleep(1); shot("settings-top")
     }
 }

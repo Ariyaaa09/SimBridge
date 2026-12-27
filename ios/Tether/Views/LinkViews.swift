@@ -44,6 +44,7 @@ struct LinkView: View {
                         }
                         .padding(.vertical, 6)
                         .accessibilityIdentifier("link.peer")
+                        if model.status != nil { PhoneStatusRow() }
                     }
 
                     Section {

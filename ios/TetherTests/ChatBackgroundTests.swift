@@ -77,7 +77,10 @@ final class ChatBackgroundTests: XCTestCase {
         let look = ChatBackground(kind: .color, style: 2, colors: [[250, 220, 60], [20, 60, 220]]), scene = try XCTUnwrap(look.scene)
         XCTAssertEqual(look.pair, [[250, 220, 60], [20, 60, 220]])
         let mid = scene.colors[1], spread = max(mid.x, mid.y, mid.z) - min(mid.x, mid.y, mid.z)
-        XCTAssertGreaterThan(spread, 0.05)
+        XCTAssertGreaterThan(spread, 0.3)
+        XCTAssertEqual(ChatBackground.between([200, 0, 0], [200, 200, 0]), [200, 100, 0])
+        XCTAssertEqual(ChatBackground.between([255, 0, 0], [0, 0, 255]), [255, 0, 255])
+        XCTAssertEqual(ChatBackground.between([200, 200, 200], [100, 100, 100]), [150, 150, 150])
         guard let scenes = ChatScenes.shared else { throw XCTSkip("no Metal here") }
         let p = small(try XCTUnwrap(scenes.still(scene, width: 220, height: 478)))
         XCTAssertTrue(p.contains { $0[0] > 200 && $0[2] < 140 }, "no yellow"); XCTAssertTrue(p.contains { $0[2] > 140 && $0[0] < 130 }, "no blue")

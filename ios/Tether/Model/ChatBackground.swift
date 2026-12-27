@@ -109,12 +109,35 @@ struct ChatBackground: Codable, Equatable, Hashable {
     }
     static func numbers(_ v: Int) -> [Double] { [Double((v >> 16) & 255), Double((v >> 8) & 255), Double(v & 255)] }
 
-    /// The colour in the middle of two, as strong as they are: their plain average is often a grey.
-    private static func between(_ a: [Double], _ b: [Double]) -> [Double] {
-        let m = zip(a, b).map { ($0 + $1) / 2 }, grey = light(m)
-        func strength(_ c: [Double]) -> Double { (c.max() ?? 0) - (c.min() ?? 0) }
-        let k = min((strength(a) + strength(b)) / 2 / max(strength(m), 8), 2.2)
-        return m.map { min(max(grey + ($0 - grey) * max(k, 1), 0), 255) }
+    /// The colour in the middle of two, on the way around the colour circle: the plain average of yellow and blue is a grey,
+    /// this one a green.
+    static func between(_ a: [Double], _ b: [Double]) -> [Double] {
+        func parts(_ c: [Double]) -> (hue: Double, strength: Double, light: Double) {
+            let most = c.max() ?? 0, least = c.min() ?? 0, d = most - least
+            guard most > 0, d > 0 else { return (0, 0, most) }
+            var h: Double
+            if most == c[0] { h = (c[1] - c[2]) / d } else if most == c[1] { h = (c[2] - c[0]) / d + 2 } else { h = (c[0] - c[1]) / d + 4 }
+            if h < 0 { h += 6 }
+            return (h, d / most, most)
+        }
+        let p = parts(a), q = parts(b)
+        var hue: Double
+        if p.strength < 0.06 { hue = q.hue } else if q.strength < 0.06 { hue = p.hue } else {
+            var d = q.hue - p.hue
+            if d > 3 { d -= 6 } else if d < -3 { d += 6 }
+            hue = p.hue + d / 2
+        }
+        if hue < 0 { hue += 6 } else if hue >= 6 { hue -= 6 }
+        let strength = (p.strength + q.strength) / 2, light = (p.light + q.light) / 2
+        let least = light * (1 - strength), rise = (light - least) * (1 - abs(hue.truncatingRemainder(dividingBy: 2) - 1)) + least
+        switch Int(hue) {
+        case 0: return [light, rise, least]
+        case 1: return [rise, light, least]
+        case 2: return [least, light, rise]
+        case 3: return [least, rise, light]
+        case 4: return [rise, least, light]
+        default: return [light, least, rise]
+        }
     }
 
     /// The two colours chosen by hand.

@@ -32,7 +32,9 @@ extension AppModel {
                 continue
             }
             for j in 0..<3 {
-                sms.append(Sms(id: id, thread: Int64(i + 1), addr: p.1, body: j == 2 && p.1 == "7000" ? "Your verification code is 482913" : "Demo message \(j + 1)",
+                // -TetherDemoPins: a short and a longer unread text over the circles.
+                let short = j == 2 && args.contains("-TetherDemoPins") ? [1: "حله", 2: "ماشین لباسشویی تموم شد"][i] : nil
+                sms.append(Sms(id: id, thread: Int64(i + 1), addr: p.1, body: short ?? (j == 2 && p.1 == "7000" ? "Your verification code is 482913" : "Demo message \(j + 1)"),
                                date: now - Int64((i * 3 + (2 - j)) * 600_000), box: j % 2 == 0 ? 1 : 2, read: j < 2, sub: 3))
                 id += 1
             }

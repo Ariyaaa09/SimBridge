@@ -25,7 +25,7 @@ extension View {
     /// Grey on the plain page, readable on a background.
     func chatNote(_ tone: ChatTone?) -> some View {
         foregroundStyle(tone?.letters ?? Color.secondary)
-            .shadow(color: tone == .dark ? .black.opacity(0.35) : .clear, radius: 3)
+            .shadow(color: tone == .dark ? .black.opacity(0.5) : .clear, radius: 2.5)
     }
 }
 
@@ -389,8 +389,8 @@ struct BackgroundPreview: View {
 
     @ViewBuilder private var bodyContent: some View {
         GeometryReader { g in
-            let safe = g.safeAreaInsets
-            let size = CGSize(width: g.size.width + safe.leading + safe.trailing, height: g.size.height + safe.top + safe.bottom)
+            // It lies under the clock too, so it is told nothing of the safe area: the window knows it.
+            let safe = Self.window, size = g.size
             ZStack {
                 Group {
                     if let photo {
@@ -422,6 +422,11 @@ struct BackgroundPreview: View {
         .background(Color.black.ignoresSafeArea())
         .environment(\.layoutDirection, .leftToRight)
         .task(id: PhotoWish(style: look.style, tint: tint.p3Numbers)) { await restyle() }
+    }
+
+    private static var window: UIEdgeInsets {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        return scenes.flatMap(\.windows).first { $0.isKeyWindow }?.safeAreaInsets ?? scenes.first?.windows.first?.safeAreaInsets ?? .zero
     }
 
     private struct PhotoWish: Hashable { let style: Int; let tint: [Double] }

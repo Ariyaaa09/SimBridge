@@ -89,27 +89,12 @@ private struct PinnedCell<Actions: View>: View {
 
     @ViewBuilder private var bodyContent: some View {
         let full = model.displayName(conversation.address), unread = conversation.unread > 0
-        Button { if !editing { open() } } label: {
-            VStack(spacing: 7) {
-                Avatar(name: full, photo: model.photo(for: conversation.address), size: circle)
-                    // A little of its own light below it.
-                    .background { Avatar(name: "", photo: model.photo(for: conversation.address), size: circle).blur(radius: 9).opacity(0.42).offset(y: 6).accessibilityHidden(true) }
-                    .overlay { if unread && !editing { PinnedText(text: MessageText.plain(conversation.last.body), circle: circle, widest: width - 6) } }
-                HStack(spacing: 5) {
-                    if unread { Circle().fill(Color.blue).frame(width: 10.6, height: 10.6).accessibilityHidden(true) }
-                    Text(name).font(.v(.caption).weight(.medium)).foregroundStyle(.secondary).lineLimit(1)
-                    if model.isMuted(conversation.thread) {
-                        Image(systemName: "bell.slash.fill").font(.system(size: 10)).foregroundStyle(.secondary).accessibilityHidden(true)
-                    }
-                }
-                .frame(maxWidth: width - 10)
+        // A tap opens the conversation, holding the circle its menu. Not a context menu: in a list that lifts the whole row.
+        Group {
+            if editing { circleAndName(full, unread) } else {
+                Menu(content: actions, label: { circleAndName(full, unread) }, primaryAction: open).buttonStyle(.plain)
             }
-            .frame(width: width, height: height, alignment: .top)
-            .contentShape(Rectangle())
-            .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 26, style: .continuous))
         }
-        .buttonStyle(.plain)
-        .contextMenu { if !editing { actions() } }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(full))
         .accessibilityValue(Text(unread ? MessageText.plain(conversation.last.body) : ""))
@@ -128,6 +113,25 @@ private struct PinnedCell<Actions: View>: View {
             }
         }
         .frame(width: width, height: height)
+    }
+
+    private func circleAndName(_ full: String, _ unread: Bool) -> some View {
+        VStack(spacing: 7) {
+            Avatar(name: full, photo: model.photo(for: conversation.address), size: circle)
+                // A little of its own light below it.
+                .background { Avatar(name: "", photo: model.photo(for: conversation.address), size: circle).blur(radius: 9).opacity(0.42).offset(y: 6).accessibilityHidden(true) }
+                .overlay { if unread && !editing { PinnedText(text: MessageText.plain(conversation.last.body), circle: circle, widest: width - 6) } }
+            HStack(spacing: 5) {
+                if unread { Circle().fill(Color.blue).frame(width: 10.6, height: 10.6).accessibilityHidden(true) }
+                Text(name).font(.v(.caption).weight(.medium)).foregroundStyle(.secondary).lineLimit(1)
+                if model.isMuted(conversation.thread) {
+                    Image(systemName: "bell.slash.fill").font(.system(size: 10)).foregroundStyle(.secondary).accessibilityHidden(true)
+                }
+            }
+            .frame(maxWidth: width - 10)
+        }
+        .frame(width: width, height: height, alignment: .top)
+        .contentShape(Rectangle())
     }
 }
 
@@ -150,7 +154,7 @@ private struct PinnedText: View {
                     .scaleEffect(y: short ? 1 : -1).offset(x: short ? -2 : -34, y: short ? 7 : -6)
             }
             .shadow(color: .black.opacity(0.22), radius: 5, y: 2)
-            .frame(maxWidth: widest)
+            .frame(width: widest)   // wider than the picture it lies on
             .fixedSize(horizontal: false, vertical: true)
             .offset(x: short ? circle * 0.29 : 0, y: short ? -circle * 0.40 : circle * 0.33)
     }

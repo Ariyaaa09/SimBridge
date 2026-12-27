@@ -12,8 +12,7 @@ final class PinsUITests: TetherUITestCase {
     }
 
     func testPinnedOnesStandOnTopAndOpen() {
-        launch(["-TetherDemoPins", "-TetherDemoPhoto"])
-        openMessages()
+        launch(["-TetherDemoPins", "-TetherDemoPhoto", "-TetherDemoMessages"])
         wait(pin(1), "no pinned conversation")
         XCTAssertFalse(conversation(1).exists, "pinned and still in the list")
         sleep(2); shot("pins")
@@ -37,6 +36,28 @@ final class PinsUITests: TetherUITestCase {
         waitGone(pin(1))
     }
 
+    /// The menu is that of the circle under the finger, not of its neighbour.
+    func testTheMenuOfOneAmongMany() {
+        launch(["-TetherDemoPins", "-TetherDemoMessages"])
+        hold(wait(pin(2)))
+        sleep(1); shot("pins-menu-many")
+        tap(button("Unpin"))
+        waitGone(pin(2), "another one was unpinned")
+        for t in [1, 3, 5] { XCTAssertTrue(pin(t).exists, "\(t) is gone") }
+        wait(conversation(2))
+    }
+
+    func testTheMenuOfTheSecondFavourite() {
+        launch(["-TetherDemoPhoto"])
+        openTab("Calls")
+        hold(wait(element("favourite.card.1")))
+        sleep(1); shot("favourite-menu")
+        tap(button("Contact Info"))
+        wait(element("contact.detail"))
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Daniel'")).firstMatch.waitForExistence(timeout: 5), "somebody else's card")
+        sleep(1); shot("favourite-card")
+    }
+
     func testPinBySwiping() {
         launch()
         openMessages()
@@ -46,8 +67,7 @@ final class PinsUITests: TetherUITestCase {
     }
 
     func testEditPins() {
-        launch(["-TetherDemoPins"])
-        openMessages()
+        launch(["-TetherDemoPins", "-TetherDemoMessages"])
         let places = { (1...6).filter { self.pin($0).exists }.sorted { (self.pin($0).frame.minY.rounded(), self.pin($0).frame.minX) < (self.pin($1).frame.minY.rounded(), self.pin($1).frame.minX) } }
         wait(pin(1))
         tap(element("messages.edit")); tap(button("Edit Pins"))

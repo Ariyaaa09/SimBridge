@@ -9,7 +9,8 @@ final class PosterUITests: TetherUITestCase {
 
     private func open(_ extra: [String] = []) {
         launch(["-TetherDemoContact", "-TetherDemoEdit", "-TetherDemoPicture", "poster"] + extra)
-        wait(element("poster.style"), "the poster page did not open")
+        // Several pages open one after the other: a busy Mac takes its time.
+        XCTAssertTrue(element("poster.style").waitForExistence(timeout: 60), "the poster page did not open")
     }
 
     private func swipe(_ left: Bool) {

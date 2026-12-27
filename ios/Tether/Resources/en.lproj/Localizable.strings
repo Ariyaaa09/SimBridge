@@ -557,3 +557,54 @@
 "Color Wash" = "Color Wash";
 "Weight" = "Weight";
 "Shade" = "Shade";
+
+/* 2.6.0: the wallpaper behind calls */
+"Call Background" = "Call Background";
+"Choose the photo of your wallpaper. It is blurred like behind the iPhone's own calls." = "Choose the photo of your wallpaper. It is blurred like behind the iPhone's own calls.";
+"This is how a call looks." = "This is how a call looks.";
+"Choose Wallpaper" = "Choose Wallpaper";
+"Change Wallpaper" = "Change Wallpaper";
+"Use My Wallpaper" = "Use My Wallpaper";
+"iOS does not let apps read the wallpaper: when you change it, choose it here again. People with a poster keep their poster." = "iOS does not let apps read the wallpaper: when you change it, choose it here again. People with a poster keep their poster.";
+"Set Call Background" = "Set Call Background";
+
+/* 2.6.0: pinned conversations, backgrounds of conversations */
+"Pin" = "Pin";
+"Unpin" = "Unpin";
+"Edit Pins" = "Edit Pins";
+"Unpin %@" = "Unpin %@";
+"You can pin up to 9 conversations." = "You can pin up to 9 conversations.";
+"Info" = "Info";
+"Backgrounds" = "Backgrounds";
+"None" = "None";
+"Sky" = "Sky";
+"Water" = "Water";
+"Aurora" = "Aurora";
+"Only you see the background: text messages do not carry one." = "Only you see the background: text messages do not carry one.";
+"Haze" = "Haze";
+"Sunset" = "Sunset";
+"Dusk" = "Dusk";
+"Night" = "Night";
+"Deep" = "Deep";
+"Green" = "Green";
+"Purple" = "Purple";
+"Pink" = "Pink";
+"phone" = "phone";
+"Contact Card" = "Contact Card";
+"Create New Contact" = "Create New Contact";
+"Pin Conversation" = "Pin Conversation";
+"Unblock Contact" = "Unblock Contact";
+"Conversations" = "Conversations";
+"Show All (%lld)" = "Show All (%lld)";
+"Sunrise" = "Sunrise";
+"Dawn" = "Dawn";
+"Pool" = "Pool";
+"Apricot" = "Apricot";
+"Berry" = "Berry";
+"Ocean" = "Ocean";
+"Forest" = "Forest";
+"Violet" = "Violet";
+"Ink" = "Ink";
+"First color" = "First color";
+"Second color" = "Second color";
+"Clear Sky" = "Clear Sky";

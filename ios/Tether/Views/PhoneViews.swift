@@ -226,7 +226,16 @@ struct RecentsView: View {
         var list = model.data.recents
         if missedOnly { list = list.filter { $0.type == 3 || $0.type == 5 } }
         if !search.isEmpty {
-            list = list.filter { e in SearchText.matches(search, names: [e.name ?? "", model.name(for: e.num) ?? ""], numbers: [e.num]) }
+            let q = SearchText.Query(search)
+            // Somebody who called a hundred times is looked at once.
+            var known: [String: Bool] = [:]
+            list = list.filter { e in
+                let who = e.num + "\n" + (e.name ?? "")
+                if let k = known[who] { return k }
+                let k = q.matches(names: [e.name ?? "", model.name(for: e.num) ?? ""], numbers: [e.num])
+                known[who] = k
+                return k
+            }
         }
         return Array(list.prefix(500))
     }
@@ -444,19 +453,6 @@ enum KeyTone {
     static func play(_ key: String) {
         guard let i = "0123456789*#".firstIndex(of: Character(key)) else { return }
         AudioServicesPlaySystemSound(SystemSoundID(1200 + "0123456789*#".distance(from: "0123456789*#".startIndex, to: i)))
-    }
-}
-
-/// The (i) of a call: the contact's card, or for an unknown number what can be done with it, and its calls.
-struct CallerInfoSheet: View {
-    @Environment(\.dismiss) private var dismiss
-    let number: String
-
-    var body: some View {
-        NavigationStack {
-            CallerCard(number: number, leave: { dismiss() })
-                .toolbar { ToolbarItem(placement: .cancellationAction) { Button { dismiss() } label: { Text("Done").fontWeight(.medium).foregroundStyle(.white) } } }
-        }
     }
 }
 

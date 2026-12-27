@@ -249,11 +249,41 @@ public enum PhoneNumber {
 /// matter, and a number matches in any notation ("0912…" finds "+98 912…", Persian digits work).
 public enum SearchText {
     public static func fold(_ s: String) -> String {
-        var t = s.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
-        for (a, b) in [("ي", "ی"), ("ى", "ی"), ("ك", "ک"), ("ة", "ه"), ("أ", "ا"), ("إ", "ا"), ("آ", "ا"), ("\u{200C}", ""), ("\u{200F}", "")] {
-            t = t.replacingOccurrences(of: a, with: b)
+        // Plain English and digits, which most senders and many texts are: no need for more.
+        if s.utf8.allSatisfy({ $0 < 128 }) { return s.lowercased() }
+        let t = s.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
+        var out = String.UnicodeScalarView()
+        out.reserveCapacity(t.unicodeScalars.count)
+        // One pass: replacing one letter after the other took most of a search in Messages (2.6.0).
+        for u in t.unicodeScalars {
+            switch u.value {
+            case 0x064A, 0x0649: out.append("\u{06CC}")            // ي ى
+            case 0x0643: out.append("\u{06A9}")                    // ك
+            case 0x0629: out.append("\u{0647}")                    // ة
+            case 0x0623, 0x0625, 0x0622: out.append("\u{0627}")    // أ إ آ
+            case 0x200C, 0x200F: break                             // the half space, the direction mark
+            default: out.append(u)
+            }
         }
-        return t
+        return String(out)
+    }
+
+    /// What was typed, made ready once for a whole list.
+    public struct Query: Sendable, Equatable {
+        public let text: String
+        /// The number in it, or empty when there is none to look for.
+        public let number: String
+
+        public init(_ typed: String) {
+            text = fold(typed.trimmingCharacters(in: .whitespaces))
+            let n = numberCore(typed)
+            number = n.count >= 2 && typed.contains(where: { $0.isNumber }) ? n : ""
+        }
+
+        public func matches(names: [String], numbers: [String]) -> Bool {
+            if text.isEmpty || names.contains(where: { fold($0).contains(text) }) { return true }
+            return !number.isEmpty && numbers.contains { numberCore($0).contains(number) }
+        }
     }
 
     /// Digits of a typed number without a trunk prefix ("0") or the Iranian country code, so notations meet.
@@ -266,11 +296,6 @@ public enum SearchText {
 
     /// True when `query` matches any of the names or numbers.
     public static func matches(_ query: String, names: [String], numbers: [String]) -> Bool {
-        let q = fold(query.trimmingCharacters(in: .whitespaces))
-        if q.isEmpty { return true }
-        if names.contains(where: { fold($0).contains(q) }) { return true }
-        let qd = numberCore(query)
-        guard qd.count >= 2, query.contains(where: { $0.isNumber }) else { return false }
-        return numbers.contains { numberCore($0).contains(qd) }
+        Query(query).matches(names: names, numbers: numbers)
     }
 }

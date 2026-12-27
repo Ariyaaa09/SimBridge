@@ -41,7 +41,20 @@ struct FavouriteCard: View {
 
     @ViewBuilder private var bodyContent: some View {
         let shape = RoundedRectangle(cornerRadius: 36, style: .continuous)
-        Button { call(contact.phones[0].n) } label: {
+        // A tap calls, holding the card opens its menu. Not a context menu: in a list all the cards of the row shared one,
+        // and holding the second card gave the first one's (until 2.6.0).
+        Menu {
+            ForEach(contact.phones, id: \.self) { p in
+                Button { call(p.n) } label: {
+                    if contact.phones.count == 1 { Label("Call", systemImage: "phone") } else { Label(model.formatted(p.n), systemImage: "phone") }
+                }
+            }
+            Button { Router.shared.write(to: contact.phones[0].n) } label: { Label("Message", systemImage: "message") }
+            Button { open(contact.phones[0].n) } label: { Label("Contact Info", systemImage: "person.crop.circle") }
+            Divider()
+            Button(action: edit) { Label("Edit Favourites", systemImage: "pencil") }
+            Button(role: .destructive) { model.setStarred(contact.id, false) } label: { Label("Remove from Favourites", systemImage: "star.slash") }
+        } label: {
             VStack(spacing: 8) {
                 ZStack {
                     if let look = model.pictures[contact.id]?.look {
@@ -55,7 +68,6 @@ struct FavouriteCard: View {
                 }
                 .frame(width: Self.width, height: Self.height)
                 .clipShape(shape)
-                .contentShape(.contextMenuPreview, shape)
                 HStack(spacing: 5) {
                     Image(systemName: "phone.fill").font(.system(size: 12))
                     Text(contact.name).lineLimit(1)
@@ -63,24 +75,12 @@ struct FavouriteCard: View {
                 .font(.v(.callout)).foregroundStyle(.secondary)
                 .frame(maxWidth: Self.width + 8)
             }
-        }
-        .buttonStyle(CardPress())
+        } primaryAction: { call(contact.phones[0].n) }
+        .menuStyle(.button).buttonStyle(CardPress())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("Call \(contact.name)"))
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("favourite.card.\(contact.id)")
-        .contextMenu {
-            ForEach(contact.phones, id: \.self) { p in
-                Button { call(p.n) } label: {
-                    if contact.phones.count == 1 { Label("Call", systemImage: "phone") } else { Label(model.formatted(p.n), systemImage: "phone") }
-                }
-            }
-            Button { Router.shared.write(to: contact.phones[0].n) } label: { Label("Message", systemImage: "message") }
-            Button { open(contact.phones[0].n) } label: { Label("Contact Info", systemImage: "person.crop.circle") }
-            Divider()
-            Button(action: edit) { Label("Edit Favourites", systemImage: "pencil") }
-            Button(role: .destructive) { model.setStarred(contact.id, false) } label: { Label("Remove from Favourites", systemImage: "star.slash") }
-        }
     }
 
     private func call(_ n: String) { model.call(n, rememberedFor: n) }
@@ -148,7 +148,8 @@ private struct PickFavouriteView: View {
     var body: some View { WithPerceptionTracking { bodyContent } }
 
     @ViewBuilder private var bodyContent: some View {
-        let people = model.data.contacts.filter { !$0.starred && !$0.phones.isEmpty && SearchText.matches(search, names: [$0.name], numbers: $0.phones.map(\.n)) }
+        let q = SearchText.Query(search)
+        let people = model.data.contacts.filter { !$0.starred && !$0.phones.isEmpty && q.matches(names: [$0.name], numbers: $0.phones.map(\.n)) }
             .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
         NavigationStack {
             List(people) { c in

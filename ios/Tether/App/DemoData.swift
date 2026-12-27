@@ -32,7 +32,9 @@ extension AppModel {
                 continue
             }
             for j in 0..<3 {
-                sms.append(Sms(id: id, thread: Int64(i + 1), addr: p.1, body: j == 2 && p.1 == "7000" ? "Your verification code is 482913" : "Demo message \(j + 1)",
+                // -TetherDemoPins: a short and a longer unread text over the circles.
+                let short = j == 2 && args.contains("-TetherDemoPins") ? [1: "حله", 2: "ماشین لباسشویی تموم شد"][i] : nil
+                sms.append(Sms(id: id, thread: Int64(i + 1), addr: p.1, body: short ?? (j == 2 && p.1 == "7000" ? "Your verification code is 482913" : "Demo message \(j + 1)"),
                                date: now - Int64((i * 3 + (2 - j)) * 600_000), box: j % 2 == 0 ? 1 : 2, read: j < 2, sub: 3))
                 id += 1
             }
@@ -120,6 +122,17 @@ extension AppModel {
             var look = PersonPicture.Look.suggestions[4]; look.emoji = "🎧"
             setPicture(.set(PictureDraft(picture: PersonPicture(look: look), avatar: look.image(name: ""))), id: 1, name: "Daniel Brooks", phones: [Phone(n: "+15550102")])
         }
+        // -TetherDemoPins: the first conversations pinned.
+        if args.contains("-TetherDemoPins") {
+            for c in conversations.filter({ !$0.spam }).prefix(5) { setPinned(c.address, true) }
+        }
+        // -TetherDemoBackground <kind> [style]: behind the conversation with Sara.
+        if let i = args.firstIndex(of: "-TetherDemoBackground"), i + 1 < args.count, let kind = ChatBackground.Kind(rawValue: args[i + 1]) {
+            let style = i + 2 < args.count ? Int(args[i + 2]) ?? 0 : 0, photo = kind == .photo ? PhotoShot.demo.original : nil
+            ChatBackgrounds.shared.set(ChatBackground(kind: kind, style: style, bright: photo.map(ChatPhoto.isBright)), picture: photo, for: "+15550101")
+        }
+        // -TetherDemoWallpaper: a made-up wallpaper behind calls.
+        if args.contains("-TetherDemoWallpaper") { Task { await CallBackground.shared.choose(CallBackground.demo) } }
         // -TetherDemoMessages opens the Messages tab, -TetherDemoThread the first conversation,
         // -TetherDemoNotify posts a sample SMS notification.
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) {   // after the root view has picked its first tab
@@ -130,7 +143,7 @@ extension AppModel {
             else if args.contains("-TetherDemoContacts") || args.contains("-TetherDemoContact") { Router.shared.tab = .contacts }
             else if args.contains("-TetherDemoKeypad") { Router.shared.tab = .keypad }
             else if args.contains("-TetherDemoRecents") { Router.shared.tab = .recents }
-            else if args.contains("-TetherDemoPair") || args.contains("-TetherDemoPairManual") || args.contains("-TetherDemoPhoneTools") || args.contains("-TetherDemoReport") || args.contains("-TetherDemoCallSim") || args.contains("-TetherDemoTextSim") || args.contains("-TetherDemoWake") { Router.shared.tab = .link }
+            else if args.contains("-TetherDemoPair") || args.contains("-TetherDemoPairManual") || args.contains("-TetherDemoPhoneTools") || args.contains("-TetherDemoReport") || args.contains("-TetherDemoCallSim") || args.contains("-TetherDemoTextSim") || args.contains("-TetherDemoWake") || args.contains("-TetherDemoSettings") { Router.shared.tab = .link }
             // -TetherDemoAskSim: the "Ask every time" SIM question for a call to Sara (screenshots).
             else if args.contains("-TetherDemoAskSim") { Router.shared.tab = .contacts; Router.shared.simRequest = Router.DialRequest(number: "+15550101") }
         }

@@ -68,7 +68,7 @@ struct InCallView: View {
                 }
                 LinearGradient(colors: [.black.opacity(0.25), .black.opacity(0.75)], startPoint: .top, endPoint: .bottom)
             } else {
-                Backdrop()
+                CallWallpaper()
             }
         }
         .ignoresSafeArea()

@@ -101,9 +101,8 @@ struct ContactsView: View {
 
     private var filtered: [Contact] {
         guard !search.isEmpty else { return model.data.contacts }
-        return model.data.contacts.filter { c in
-            SearchText.matches(search, names: [c.name] + c.emails, numbers: c.phones.map(\.n))
-        }
+        let q = SearchText.Query(search)
+        return model.data.contacts.filter { c in q.matches(names: [c.name] + c.emails, numbers: c.phones.map(\.n)) }
     }
 }
 

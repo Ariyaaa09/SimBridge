@@ -603,3 +603,54 @@
 "Color Wash" = "رنگ‌مایه";
 "Weight" = "ضخامت";
 "Shade" = "پررنگی";
+
+/* 2.6.0: the wallpaper behind calls */
+"Call Background" = "پس‌زمینهٔ تماس";
+"Choose the photo of your wallpaper. It is blurred like behind the iPhone's own calls." = "عکس والپیپرتان را انتخاب کنید. مثل پشت تماس‌های خود آیفون تار می‌شود.";
+"This is how a call looks." = "صفحهٔ تماس این شکلی می‌شود.";
+"Choose Wallpaper" = "انتخاب والپیپر";
+"Change Wallpaper" = "تغییر والپیپر";
+"Use My Wallpaper" = "استفاده از والپیپر من";
+"iOS does not let apps read the wallpaper: when you change it, choose it here again. People with a poster keep their poster." = "iOS به برنامه‌ها اجازهٔ خواندن والپیپر را نمی‌دهد: هر وقت عوضش کردید، اینجا هم دوباره انتخابش کنید. کسانی که پوستر دارند پوستر خودشان را نشان می‌دهند.";
+"Set Call Background" = "تنظیم پس‌زمینهٔ تماس";
+
+/* 2.6.0: pinned conversations, backgrounds of conversations */
+"Pin" = "پین";
+"Unpin" = "برداشتن پین";
+"Edit Pins" = "ویرایش پین‌ها";
+"Unpin %@" = "برداشتن پین %@";
+"You can pin up to 9 conversations." = "حداکثر ۹ گفتگو را می‌شود پین کرد.";
+"Info" = "مشخصات";
+"Backgrounds" = "پس‌زمینه‌ها";
+"None" = "هیچ‌کدام";
+"Sky" = "آسمان";
+"Water" = "آب";
+"Aurora" = "شفق قطبی";
+"Only you see the background: text messages do not carry one." = "پس‌زمینه را فقط خودتان می‌بینید، چون با پیامک فرستاده نمی‌شود.";
+"Haze" = "مه";
+"Sunset" = "غروب";
+"Dusk" = "شامگاه";
+"Night" = "شب";
+"Deep" = "عمیق";
+"Green" = "سبز";
+"Purple" = "بنفش";
+"Pink" = "صورتی";
+"phone" = "تلفن";
+"Contact Card" = "کارت مخاطب";
+"Create New Contact" = "ساخت مخاطب جدید";
+"Pin Conversation" = "پین کردن گفتگو";
+"Unblock Contact" = "رفع مسدودی مخاطب";
+"Conversations" = "گفتگوها";
+"Show All (%lld)" = "نمایش همه (%lld)";
+"Sunrise" = "طلوع";
+"Dawn" = "سپیده‌دم";
+"Pool" = "استخر";
+"Apricot" = "زردآلو";
+"Berry" = "توت";
+"Ocean" = "اقیانوس";
+"Forest" = "جنگل";
+"Violet" = "بنفشه";
+"Ink" = "جوهر";
+"First color" = "رنگ اول";
+"Second color" = "رنگ دوم";
+"Clear Sky" = "آسمان صاف";

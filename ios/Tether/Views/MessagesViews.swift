@@ -16,6 +16,11 @@ struct MessagesView: View {
     @State private var folder = MessageFolder.inbox
     @State private var unreadOnly = false
     @State private var draftsOnly = false
+    /// Edit Pins.
+    @State private var pinning = false
+    /// What the search found, and whether all the people are shown.
+    @State private var found: MessageSearch.Found?
+    @State private var everyone = false
     @State private var managing = false
     @State private var showStarred = false
     @State private var confirmDeleteSelected = false
@@ -28,6 +33,11 @@ struct MessagesView: View {
         if unreadOnly { return all.filter { $0.unread > 0 } }
         if draftsOnly { return all.filter { !draft($0).isEmpty } }
         return all
+    }
+
+    /// The circles stand on top of the plain list only: a filter, a search and selecting show every conversation as a row.
+    private var pins: [Conversation] {
+        folder == .inbox && !unreadOnly && !draftsOnly && !selecting && search.isEmpty ? model.pinned(model.conversations.filter { !$0.spam }) : []
     }
 
     /// A sender without a number cannot be written to.
@@ -64,8 +74,11 @@ struct MessagesView: View {
     private var listSelection: Binding<Set<Int64>> {
         Binding(get: { selecting ? selection : [] }, set: { new in
             if selecting { selection = new; return }
+            if pinning { return }
             if !search.isEmpty {
-                if let id = new.first, let hit = searchHits.first(where: { $0.id == id }) { path = [hit.thread] }
+                guard let id = new.first else { return }
+                if let place = Self.personPlace(id) { if people.indices.contains(place) { path = [people[place].thread] } }
+                else if let hit = found?.texts.first(where: { $0.id == id }) { path = [hit.thread] }
                 return
             }
             if new.count > 1 {
@@ -94,7 +107,15 @@ struct MessagesView: View {
         }
     }
 
+    @ViewBuilder private func pinButton(_ c: Conversation) -> some View {
+        if !c.spam {
+            let on = model.isPinned(c.address)
+            Button { withAnimation { model.setPinned(c.address, !on) } } label: { Label(on ? "Unpin" : "Pin", systemImage: on ? "pin.slash" : "pin") }
+        }
+    }
+
     @ViewBuilder private func conversationMenu(_ c: Conversation) -> some View {
+        pinButton(c)
         muteButton(c)
         spamButton(c)
         if model.isBlocked(c.address) {
@@ -115,31 +136,57 @@ struct MessagesView: View {
             List(selection: listSelection) {
                 // Search hits are messages, whose ids must not mix with the selected conversations' ids.
                 if !search.isEmpty && !selecting {
-                    let hits = searchHits
-                    if hits.isEmpty { Text("No results").foregroundStyle(.secondary) }
-                    ForEach(hits) { m in
-                        NavigationLink(value: m.thread) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(model.displayName(m.addr)).font(.v(.subheadline).weight(.semibold))
-                                Text(MessageText.plain(m.body)).font(.v(.subheadline)).foregroundStyle(.secondary).lineLimit(2)
+                    // Looked for beside the screen (MessageSearch): what was found last stays until the next is there.
+                    let people = self.people, texts = found?.texts ?? []
+                    if let found, found.isEmpty, found.query == search { Text("No results").foregroundStyle(.secondary) }
+                    if !people.isEmpty {
+                        Section {
+                            ForEach(Array(people.prefix(everyone ? people.count : 4).enumerated()), id: \.element.thread) { i, c in
+                                NavigationLink(value: c.thread) { SearchPersonRow(conversation: c) }
+                                    .tag(Self.personTag(i))
+                                    .accessibilityIdentifier("searchPerson.\(c.thread)")
                             }
-                        }
-                        .accessibilityIdentifier("searchHit.\(m.id)")
+                            if people.count > 4 && !everyone {
+                                Button("Show All (\(people.count))") { withAnimation { everyone = true } }.font(.v(.subheadline))
+                            }
+                        } header: { Text("Conversations").font(.v(.headline)).foregroundStyle(.primary).textCase(nil) }
+                    }
+                    if !texts.isEmpty {
+                        Section {
+                            ForEach(texts) { m in
+                                NavigationLink(value: m.thread) { SearchTextRow(message: m, typed: found?.query ?? "") }
+                                    .accessibilityIdentifier("searchHit.\(m.id)")
+                            }
+                        } header: { Text("Messages").font(.v(.headline)).foregroundStyle(.primary).textCase(nil) }
                     }
                 } else {
-                    let rows = visibleConversations
+                    let top = pins, up = Set(top.map(\.thread)), rows = visibleConversations.filter { !up.contains($0.thread) }
+                    if !top.isEmpty {
+                        PinnedGrid(pins: top, editing: pinning, open: { path = [$0] }) { conversationMenu($0) }
+                            .listRowInsets(EdgeInsets(top: 14, leading: 0, bottom: 12, trailing: 0))
+                            .listRowSeparator(.hidden).listRowBackground(Color.clear)
+                    }
                     ForEach(rows) { c in
-                        NavigationLink(value: c.thread) { ConversationRow(conversation: c, draft: draftsOnly ? draft(c) : nil) }.ownChevron()
+                        Group {
+                            if pinning {
+                                HStack(spacing: 4) {
+                                    ConversationRow(conversation: c).accessibilityElement(children: .combine).accessibilityIdentifier("conversation.\(c.thread)")
+                                    PinButton { withAnimation { model.setPinned(c.address, true) } }.accessibilityIdentifier("pin.add.\(c.thread)")
+                                }
+                            } else {
+                                NavigationLink(value: c.thread) { ConversationRow(conversation: c, draft: draftsOnly ? draft(c) : nil) }.ownChevron()
+                                    .accessibilityIdentifier("conversation.\(c.thread)")
+                            }
+                        }
                             // On the link, not inside its label, where the list does not see them.
                             .listRowInsets(EdgeInsets(top: 0, leading: 7.7, bottom: 0, trailing: 20))
                             .listRowSeparator(c.thread == rows.first?.thread ? .hidden : .automatic, edges: .top)
-                            .accessibilityIdentifier("conversation.\(c.thread)")
                             .swipeActions(edge: .leading) {
                                 if c.unread > 0 {
                                     Button { model.markRead(threads: [c.thread]) } label: { Label("Read", systemImage: "envelope.open") }
                                         .tint(.blue)
                                 }
-                                if c.spam { spamButton(c).tint(.green) }
+                                if c.spam { spamButton(c).tint(.green) } else { pinButton(c).tint(.yellow) }
                             }
                             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                                 Button(role: .destructive) { deleting = c } label: { Label("Delete", systemImage: "trash") }
@@ -198,6 +245,9 @@ struct MessagesView: View {
                 Text("You will not receive phone calls or messages from people on the block list.")
             }
             .searchable(text: $search, prompt: Text("Search messages"))
+            .task(id: SearchWish(typed: search, texts: search.isEmpty ? 0 : model.data.sms.count)) { await look() }
+            // Made ready while the list is looked at: the first letter then has as little to do as the others.
+            .task { await Self.finder.prepare(model.data.sms) }
             .scrollDismissesKeyboard(.immediately)
             .refreshable { model.requestSync() }
             }
@@ -212,11 +262,15 @@ struct MessagesView: View {
                             selection = all ? [] : Set(visibleConversations.map(\.thread))
                         }
                         .accessibilityIdentifier("messages.selectAll")
-                    } else if folder != .deleted {
+                    } else if folder != .deleted && !pinning {
                         HStack(spacing: 14) {
                         Menu {
                             Button { startSelecting() } label: { Label("Select Messages", systemImage: "checkmark.circle") }
                                 .disabled(visibleConversations.isEmpty)
+                            if folder == .inbox && !unreadOnly && !draftsOnly {
+                                Button { hideKeyboard(); search = ""; withAnimation { pinning = true } } label: { Label("Edit Pins", systemImage: "pin") }
+                                    .disabled(visibleConversations.isEmpty)
+                            }
                             Button { model.markAllRead(spam: folder == .spam) } label: { Label("Read All", systemImage: "envelope.open") }
                                 .disabled(!visibleConversations.contains { $0.unread > 0 })
                         } label: { Text("Edit").fontWeight(.medium) }
@@ -229,13 +283,16 @@ struct MessagesView: View {
                     if selecting {
                         Button { finishSelecting() } label: { Text("Done").fontWeight(.semibold) }
                             .accessibilityIdentifier("messages.done")
+                    } else if pinning {
+                        Button { withAnimation { pinning = false } } label: { Text("Done").fontWeight(.semibold) }
+                            .accessibilityIdentifier("messages.pinsDone")
                     } else {
                         MessagesFilterMenu(folder: $folder, unreadOnly: $unreadOnly, draftsOnly: $draftsOnly,
                                            starred: { showStarred = true }, manage: { managing = true })
                     }
                 }
                 ToolbarItem(placement: .navigationBarTrailing) {
-                    if !selecting {
+                    if !selecting && !pinning {
                         Button { hideKeyboard(); composing = true } label: { Image(systemName: "square.and.pencil") }
                             .tint(.primary)
                             .disabled(!model.linkState.isConnected)
@@ -276,7 +333,7 @@ struct MessagesView: View {
                 .environment(\.appModel, AppModel.shared).environment(\.router, Router.shared)
             }
             .onChangeCompat(of: router.openThread) { t in
-                if let t { finishSelecting(); path = [t]; router.openThread = nil }
+                if let t { finishSelecting(); pinning = false; path = [t]; router.openThread = nil }
             }
             // "Send message" on a number inside a bubble: its conversation, or a new one.
             .onChangeCompat(of: router.composeTo) { n in
@@ -297,11 +354,73 @@ struct MessagesView: View {
         }
     }
 
-    private var searchHits: [Sms] {
-        let q = search.lowercased()
-        _ = q
-        return model.data.sms.filter { SearchText.matches(search, names: [$0.body, model.name(for: $0.addr) ?? ""], numbers: [$0.addr]) }
-            .sorted { $0.date > $1.date }.prefix(200).map { $0 }
+    // MARK: search
+
+    private static let finder = MessageSearch()
+    private struct SearchWish: Equatable { let typed: String; let texts: Int }
+
+    /// The rows of people have places of their own among the list's tags: a text's id is a number too.
+    private static func personTag(_ i: Int) -> Int64 { Int64.min + 1000 + Int64(i) }
+    private static func personPlace(_ tag: Int64) -> Int? { tag < Int64.min + 1_000_000 ? Int(tag - (Int64.min + 1000)) : nil }
+
+    private var people: [Conversation] {
+        guard let found, !found.people.isEmpty else { return [] }
+        let all = Dictionary(model.conversations.map { ($0.thread, $0) }, uniquingKeysWith: { a, _ in a })
+        return found.people.compactMap { all[$0] }
+    }
+
+    private func look() async {
+        guard !search.trimmingCharacters(in: .whitespaces).isEmpty else { found = nil; everyone = false; return }
+        // While letters come quickly only the last one is looked for.
+        if found != nil { try? await Task.sleep(nanoseconds: 60_000_000) }
+        if Task.isCancelled { return }
+        let r = await Self.finder.find(search, in: model.data.sms, names: model.nameIndex)
+        guard !Task.isCancelled, let r else { return }
+        found = r
+    }
+}
+
+/// A conversation found by its person.
+private struct SearchPersonRow: View {
+    @Environment(\.appModel) private var model
+    let conversation: Conversation
+
+    var body: some View { WithPerceptionTracking { bodyContent } }
+
+    private var bodyContent: some View {
+        HStack(spacing: 12) {
+            Avatar(name: model.displayName(conversation.address), photo: model.photo(for: conversation.address), size: 40)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(model.displayName(conversation.address)).font(.v(.body).weight(.semibold)).lineLimit(1)
+                Text(MessageText.plain(conversation.last.body)).font(.v(.subheadline)).foregroundStyle(.secondary).lineLimit(1)
+            }
+        }
+    }
+}
+
+/// A text with the words in it, which stand out.
+private struct SearchTextRow: View {
+    @Environment(\.appModel) private var model
+    let message: Sms
+    let typed: String
+
+    var body: some View { WithPerceptionTracking { bodyContent } }
+
+    private var bodyContent: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(model.displayName(message.addr)).font(.v(.subheadline).weight(.semibold)).lineLimit(1)
+                Spacer(minLength: 8)
+                Text(shortTime(message.date)).font(.v(.footnote)).foregroundStyle(.secondary).fixedSize()
+            }
+            Text(marked).font(.v(.subheadline)).foregroundStyle(.secondary).lineLimit(2)
+        }
+    }
+
+    private var marked: AttributedString {
+        var s = AttributedString(MessageSearch.excerpt(MessageText.plain(message.body), for: typed))
+        if let r = s.range(of: typed.trimmingCharacters(in: .whitespaces), options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive]) { s[r].foregroundColor = .primary }
+        return s
     }
 }
 
@@ -374,6 +493,7 @@ enum TextSide {
 
 struct ThreadView: View {
     @Environment(\.appModel) private var model
+    @Environment(\.router) private var router
     let thread: Int64
     @State private var sub: Int?
     @State private var confirmDelete = false
@@ -390,6 +510,7 @@ struct ThreadView: View {
     @Environment(\.dismiss) private var dismiss
     @FocusState private var focused: Bool
     @State private var stickers = false
+    @ObservedObject private var backgrounds = ChatBackgrounds.shared
 
     private var address: String { model.messages(thread: thread).last?.addr ?? "" }
 
@@ -471,6 +592,7 @@ struct ThreadView: View {
         let shown = window
         let chosen = shown.filter { picked.contains($0.id) }
         let allChosen = !shown.isEmpty && chosen.count == shown.count
+        let look = backgrounds.of(address), tone = look.map(ChatTone.init)
         ScrollViewReader { proxy in
             ScrollView {
                 // SimBridge: a plain stack for ordinary conversations. A lazy one, anchored at the bottom, sometimes drew
@@ -485,7 +607,7 @@ struct ThreadView: View {
                             Label("Earlier messages", systemImage: "arrow.up.circle")
                                 .font(.v(.footnote).weight(.medium))
                                 .padding(.horizontal, 14).padding(.vertical, 7)
-                                .background(Color(.tertiarySystemFill), in: Capsule())
+                                .background(tone == nil ? Color(.tertiarySystemFill) : Color(.systemGray5), in: Capsule())
                         }
                         .buttonStyle(.plain)
                         .padding(.vertical, 10)
@@ -493,7 +615,7 @@ struct ThreadView: View {
                     }
                     ForEach(rows(window)) { r in
                         if let h = r.header {
-                            Text(h).font(.v(.caption2).weight(.medium)).foregroundStyle(.secondary)
+                            Text(h).font(.v(.caption2).weight(.medium)).chatNote(tone)
                                 .padding(.top, 14).padding(.bottom, 6)
                         }
                         Bubble(message: r.message, tail: r.tail, reactions: reacted.reactions[r.message.id] ?? [],
@@ -509,7 +631,8 @@ struct ThreadView: View {
                             .id(r.message.id)
                         if let st = r.status {
                             Text(st).font(.v(.caption2).weight(r.failed ? .semibold : .regular))
-                                .foregroundStyle(r.failed ? Color.red : Color.secondary)
+                                .foregroundStyle(r.failed ? Color.red : tone?.letters ?? Color.secondary)
+                                .shadow(color: tone == .dark ? .black.opacity(0.35) : .clear, radius: 3)
                                 .frame(maxWidth: .infinity, alignment: .trailing)
                                 .padding(.trailing, 6).padding(.top, -4).padding(.bottom, 8)
                         }
@@ -521,6 +644,7 @@ struct ThreadView: View {
                 .padding(.horizontal, 14).padding(.vertical, 8)
             }
             .accessibilityIdentifier("thread.transcript")
+            .environment(\.chatTone, tone)
             .bottomAnchoredCompat(proxy, last: reacted.messages.isEmpty ? nil : ThreadView.endID)
             .task(id: thread) {
                 // Once laid out, show the newest message (also when the stack's first pass measured it short).
@@ -554,9 +678,11 @@ struct ThreadView: View {
         .safeAreaInset(edge: .top, spacing: 0) {
             if #available(iOS 26, *), !selecting { threadHeader(name) }
         }
-        .sheet(isPresented: $info) {
-            CallerInfoSheet(number: address).environment(\.appModel, AppModel.shared).environment(\.router, Router.shared)
-        }
+        // Behind the bar, the composer and the keyboard too: it does not move when they come and go.
+        .background { if let look { ChatBackdrop(look: look).ignoresSafeArea(.all).accessibilityElement().accessibilityIdentifier("thread.background") } }
+        .navigationDestination(isPresented: $info) { ConversationPage(address: address, thread: thread) }
+        // Another conversation is asked for (a notification): not under the page behind this one's name.
+        .onChangeCompat(of: router.openThread) { t in if t != nil { info = false } }
         .navigationBarBackButtonHidden(selecting)
         // Like Messages: no tab bar inside a conversation (it sat under the composer and the keyboard).
         .toolbar(.hidden, for: .tabBar)
@@ -759,6 +885,8 @@ struct BubbleShape: Shape {
 
 struct Bubble: View {
     @Environment(\.layoutDirection) private var direction
+    @Environment(\.chatTone) private var tone
+    @Environment(\.colorScheme) private var scheme
     @Environment(\.appModel) private var model
     let message: Sms
     var tail = true
@@ -779,6 +907,12 @@ struct Bubble: View {
     private struct PendingReaction {
         let text: String
         let preview: String
+    }
+
+    /// The other side's bubble: on a background a little of it shines through.
+    static func incoming(_ tone: ChatTone?, _ scheme: ColorScheme) -> Color {
+        guard let tone else { return Color(.systemGray5) }
+        return scheme == .dark ? Color(white: 0.22).opacity(tone == .bright ? 0.66 : 0.52) : .white.opacity(tone == .bright ? 0.7 : 0.8)
     }
 
     /// Only texts that reached or left the Android phone can be quoted.
@@ -821,7 +955,7 @@ struct Bubble: View {
                     .tint(mine ? .white : Color("AccentColor"))
                     .padding(.horizontal, 13).padding(.vertical, 8)
                     .foregroundStyle(mine ? .white : .primary)
-                    .background(mine ? Color.green : Color(.systemGray5), in: BubbleShape(mine: onRight, tail: tail))
+                    .background { BubbleFace(mine: mine, onRight: onRight, tail: tail, tone: tone, scheme: scheme) }
                     .contentShape(.contextMenuPreview, BubbleShape(mine: onRight, tail: false))
                     .environment(\.openURL, OpenURLAction { url in handle(url) })
                     // Double tap, as in Messages; simultaneous so links in the bubble keep working.
@@ -847,7 +981,7 @@ struct Bubble: View {
                     Label("Copy code \(code)", systemImage: "doc.on.doc")
                         .font(.v(.caption).weight(.semibold))
                         .padding(.horizontal, 10).padding(.vertical, 5)
-                        .background(Color(.tertiarySystemFill), in: Capsule())
+                        .background(tone == nil ? Color(.tertiarySystemFill) : Self.incoming(tone, scheme), in: Capsule())
                 }
                 .buttonStyle(.plain)
                 .padding(.leading, 8)

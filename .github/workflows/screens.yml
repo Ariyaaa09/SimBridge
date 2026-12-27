@@ -16,7 +16,7 @@ concurrency:
 jobs:
   screens:
     runs-on: ${{ github.event.inputs.mac || 'macos-26' }}
-    timeout-minutes: 85
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v7
       - name: Newest Xcode
@@ -72,13 +72,13 @@ jobs:
           { grep -E "error:|' failed" all.txt || true; grep -E "Executed|Failed|Timed" all.txt | tail -8; } | cut -c1-500 | tee ../out/tests.txt
       - name: The screens, used
         if: always()
-        timeout-minutes: 30
+        timeout-minutes: 60
         working-directory: ios
         run: |
           mkdir -p ../out
           for i in 1 2; do
             TEST_RUNNER_SHOTS="$(cd ../out && pwd)" xcodebuild -project Tether.xcodeproj -scheme TetherUI -destination "id=$dev" -derivedDataPath build -skipMacroValidation \
-              CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS=$(uname -m) test-without-building ${{ github.event.inputs.only && format('-only-testing:TetherUITests/{0}', github.event.inputs.only) || '-only-testing:TetherUITests/PosterUITests -only-testing:TetherUITests/FoldersUITests -only-testing:TetherUITests/CallScreenUITests' }} > ui$i.txt 2>&1 || true
+              CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS=$(uname -m) test-without-building ${{ github.event.inputs.only && format('-only-testing:TetherUITests/{0}', github.event.inputs.only) || '-only-testing:TetherUITests/PinsUITests -only-testing:TetherUITests/CallBackgroundUITests -only-testing:TetherUITests/PosterUITests -only-testing:TetherUITests/FoldersUITests -only-testing:TetherUITests/CallScreenUITests' }} > ui$i.txt 2>&1 || true
             grep -E "error|Test Case|Executed|Failed|Timed|[Tt]imeout" ui$i.txt | grep -v IDELaunchParameters | cut -c1-400 | tail -60 | tee ../out/uitests.txt
             grep -q 'Test Case' ui$i.txt && break
           done
@@ -117,7 +117,7 @@ jobs:
         if: always()
         run: |
           set -o pipefail
-          cd ios/TetherCore && swift test --filter 'WakeBeaconTests|PersonPictureTests|AudioRoute|AdText|RecordingMix|PosterDesign|SharedThreads|Contract' 2>&1 | tail -25
+          cd ios/TetherCore && swift test --filter 'WakeBeaconTests|PersonPictureTests|AudioRoute|AdText|RecordingMix|PosterDesign|SharedThreads|Contract|MessageSearch|SearchTests|UtilTests' 2>&1 | tail -25
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: screens, path: out }

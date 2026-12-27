@@ -33,8 +33,8 @@ final class CallBackgroundUITests: TetherUITestCase {
     }
 
     func testSettingsWithoutOneInPersian() {
-        launch(persian: true)
-        openTab("تنظیمات")
+        launch(["-TetherDemoSettings"], persian: true)
+        sleep(3); shot("settings-fa")
         scrollTo(element("callBackground.choose"))
         XCTAssertFalse(element("callBackground.on").exists)
         shot("wallpaper-fa")

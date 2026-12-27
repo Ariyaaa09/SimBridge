@@ -67,31 +67,69 @@ final class PinsUITests: TetherUITestCase {
         waitGone(button("messages.pinsDone"))
     }
 
-    func testBackgroundsFromTheName() {
-        launch(["-TetherDemoThread"])
+    /// The page behind the name, at Backgrounds.
+    private func openBackgrounds() {
         tap(wait(element("thread.title")))
-        tap(wait(button("Backgrounds"), "no Backgrounds behind the name"))
+        tap(wait(element("conversation.part.backgrounds"), "no Backgrounds behind the name"))
+        wait(button("background.none"))
+    }
+
+    func testThePersonBehindTheName() {
+        launch(["-TetherDemoThread", "-TetherDemoPhoto"])
+        tap(wait(element("thread.title")))
+        wait(button("conversation.call")); wait(app.switches["Hide Alerts"])
+        sleep(2); shot("conversation-info")
+        let pinned = app.switches["Pin Conversation"].firstMatch
+        XCTAssertEqual(pinned.value as? String, "0")
+        pinned.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+        says(pinned, "value == '1'", "the switch")
+        tap(button("conversation.card"))
+        wait(element("contact.detail"), "no contact card")
+        sleep(1); shot("conversation-card")
+        goBack(); goBack(); goBack()
+        wait(pin(1), "not pinned from the page")
+    }
+
+    func testBackgroundsFromTheName() {
+        launch(["-TetherDemoThread", "-TetherDemoPhoto"])
+        openBackgrounds()
         for k in ["none", "photo", "color", "sky", "water", "aurora"] { wait(button("background.\(k)"), k) }
-        sleep(4); shot("backgrounds")
+        sleep(5); shot("backgrounds")
         tap(button("background.sky"))
         wait(element("background.style"))
-        says(element("background.style"), "label == 'Day'", "the first style")
-        sleep(3); shot("background-day")
+        says(element("background.style"), "label == 'Dusk'", "the first style")
+        sleep(3); shot("background-dusk")
         app.swipeLeft()
         says(element("background.style"), "label == 'Haze'", "a swipe")
-        tap(button("background.next"))
-        says(element("background.style"), "label == 'Sunset'", "the arrow")
+        element("background.dot.2").tap()
+        says(element("background.style"), "label == 'Sunset'", "a dot")
         sleep(3); shot("background-sunset")
         tap(button("background.set"))
         wait(element("thread.composer")); wait(element("thread.background"), "the conversation has no background")
         sleep(3); shot("chat-sunset")
         // And off again.
-        tap(element("thread.title")); tap(wait(button("Backgrounds"))); tap(wait(button("background.none")))
-        waitGone(element("thread.background"))
+        openBackgrounds()
+        tap(button("background.none"))
+        wait(element("thread.composer")); waitGone(element("thread.background"))
+    }
+
+    func testAColourAndASuggestion() {
+        launch(["-TetherDemoThread"])
+        openBackgrounds()
+        tap(button("background.color"))
+        wait(element("background.style")); wait(element("background.first"))
+        sleep(3); shot("background-color")
+        tap(button("background.cancel"))
+        wait(button("background.none"))
+        tap(scrollTo(button("background.suggestion.0")))
+        says(element("background.style"), "label == 'Purple'", "the suggestion")
+        sleep(3); shot("background-purple")
+        tap(button("background.set"))
+        wait(element("thread.background"))
     }
 
     func testOtherBackgrounds() {
-        for (kind, style) in [("water", "0"), ("aurora", "0"), ("sky", "4"), ("color", "1"), ("photo", "0")] {
+        for (kind, style) in [("water", "0"), ("water", "3"), ("aurora", "0"), ("sky", "3"), ("sky", "4"), ("color", "0"), ("photo", "0")] {
             launch(["-TetherDemoThread", "-TetherDemoBackground", kind, style])
             wait(element("thread.background"), kind)
             sleep(4); shot("chat-\(kind)-\(style)")
@@ -110,12 +148,37 @@ final class PinsUITests: TetherUITestCase {
         tap(wait(element("thread.title")))
         wait(element("background.style"), "the photo did not open")
         sleep(3); shot("background-photo")
-        tap(button("background.next")); tap(button("background.next"))
+        element("background.dot.2").tap()
         says(element("background.style"), "label == 'Duotone'", "the styles")
         sleep(4); shot("background-duotone")
         tap(button("background.set"))
         wait(element("thread.background"))
         sleep(3); shot("chat-duotone")
+    }
+
+    func testSearchFindsPeopleFirstAndOpensThem() {
+        launch(["-TetherDemoPhoto"])
+        openMessages()
+        let field = app.searchFields.firstMatch
+        if !field.exists { app.swipeDown() }
+        tap(field)
+        field.typeText("sara")
+        wait(element("searchPerson.1"), "her conversation is not there")
+        XCTAssertFalse(element("searchHit.1").exists, "every text of hers is listed")
+        sleep(1); shot("search-person")
+        tap(element("searchPerson.1"))
+        wait(bubble(1), "it did not open")
+    }
+
+    func testSearchShowsTheTextAroundTheWord() {
+        launch()
+        openMessages()
+        let field = app.searchFields.firstMatch
+        if !field.exists { app.swipeDown() }
+        tap(field)
+        field.typeText("table")
+        wait(element("searchHit.5"))
+        sleep(1); shot("search-text")
     }
 
     func testPinsInPersian() {

@@ -81,7 +81,7 @@ final class AppModel {
     @PerceptionIgnored private let store = SnapshotStore()
     /// Messages › Manage Filtering.
     var spam = AppModel.demoMode || AppModel.runningTests ? SpamChoices() : SpamChoices.load() {
-        didSet { if spam != oldValue && !AppModel.demoMode && !AppModel.runningTests { spam.save() } }
+        didSet { conversationsKnown = nil; if spam != oldValue && !AppModel.demoMode && !AppModel.runningTests { spam.save() } }
     }
     /// The favourites' order, by contact id (this iPhone's own: Android only knows who is starred).
     var favouriteOrder: [Int64] = AppModel.demoMode || AppModel.runningTests ? []
@@ -90,7 +90,7 @@ final class AppModel {
     }
     /// The pinned conversations by person, in their order (Pins).
     var pins: [String] = AppModel.demoMode || AppModel.runningTests ? [] : UserDefaults.standard.stringArray(forKey: AppModel.pinsKey) ?? [] {
-        didSet { if pins != oldValue && !AppModel.demoMode && !AppModel.runningTests { UserDefaults.standard.set(pins, forKey: AppModel.pinsKey) } }
+        didSet { conversationsKnown = nil; if pins != oldValue && !AppModel.demoMode && !AppModel.runningTests { UserDefaults.standard.set(pins, forKey: AppModel.pinsKey) } }
     }
     @PerceptionIgnored private var adAnswers: [Int64: (body: Int, ad: Bool)] = [:]
     @PerceptionIgnored private var restoreWait: Task<Void, Never>?
@@ -121,7 +121,8 @@ final class AppModel {
         if weakSignal { if s > -82 { weakSignal = false } } else if s < -88 { weakSignal = true }
         if weakSignal != wasWeak { AwayAlert.shared.weak(weakSignal) }
     }
-    private(set) var data: Snapshot
+    private(set) var data: Snapshot { didSet { conversationsKnown = nil } }
+    @PerceptionIgnored private var conversationsKnown: [Conversation]?
     var status: StatusBody? { data.lastStatus }
     private var hasLiveStatus = false
     var liveStatus: StatusBody? { hasLiveStatus || Self.demoLinked ? status : nil }
@@ -186,7 +187,7 @@ final class AppModel {
     var micWarning: MicWarning?
     private var pendingSms: [Int: Sms] = [:]
 
-    private(set) var nameIndex: [String: String] = [:]
+    private(set) var nameIndex: [String: String] = [:] { didSet { conversationsKnown = nil } }
     private(set) var photoIndex: [String: String] = [:]
     /// The pictures given to people on this iPhone (Edit › Add Photo), by contact id.
     private(set) var pictures: [Int64: PersonPicture] = [:]
@@ -259,9 +260,19 @@ final class AppModel {
 
     // MARK: derived data
 
+    /// Worked out once after a change: with thousands of texts it takes a while, and the lists ask for it many times.
     var conversations: [Conversation] {
+        // What it depends on is asked for each time, so the views that read it hear of a change.
+        let texts = data.sms; _ = spam; _ = nameIndex.count; _ = pins.count
+        if let known = conversationsKnown { return known }
+        let made = conversationsMade(texts)
+        conversationsKnown = made
+        return made
+    }
+
+    private func conversationsMade(_ texts: [Sms]) -> [Conversation] {
         var byThread: [Int64: [Sms]] = [:]
-        for m in data.sms { byThread[m.thread, default: []].append(m) }
+        for m in texts { byThread[m.thread, default: []].append(m) }
         return byThread.compactMap { thread, msgs in
             guard let last = msgs.max(by: { $0.date < $1.date }) else { return nil }
             let seen = data.readUpTo[thread] ?? 0

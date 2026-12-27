@@ -18,6 +18,9 @@ struct MessagesView: View {
     @State private var draftsOnly = false
     /// Edit Pins.
     @State private var pinning = false
+    /// What the search found, and whether all the people are shown.
+    @State private var found: MessageSearch.Found?
+    @State private var everyone = false
     @State private var managing = false
     @State private var showStarred = false
     @State private var confirmDeleteSelected = false
@@ -72,7 +75,9 @@ struct MessagesView: View {
         Binding(get: { selecting ? selection : [] }, set: { new in
             if selecting { selection = new; return }
             if !search.isEmpty {
-                if let id = new.first, let hit = searchHits.first(where: { $0.id == id }) { path = [hit.thread] }
+                guard let id = new.first else { return }
+                if let place = Self.personPlace(id) { if people.indices.contains(place) { path = [people[place].thread] } }
+                else if let hit = found?.texts.first(where: { $0.id == id }) { path = [hit.thread] }
                 return
             }
             if new.count > 1 {
@@ -130,22 +135,34 @@ struct MessagesView: View {
             List(selection: listSelection) {
                 // Search hits are messages, whose ids must not mix with the selected conversations' ids.
                 if !search.isEmpty && !selecting {
-                    let hits = searchHits
-                    if hits.isEmpty { Text("No results").foregroundStyle(.secondary) }
-                    ForEach(hits) { m in
-                        NavigationLink(value: m.thread) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(model.displayName(m.addr)).font(.v(.subheadline).weight(.semibold))
-                                Text(MessageText.plain(m.body)).font(.v(.subheadline)).foregroundStyle(.secondary).lineLimit(2)
+                    // Looked for beside the screen (MessageSearch): what was found last stays until the next is there.
+                    let people = self.people, texts = found?.texts ?? []
+                    if let found, found.isEmpty, found.query == search { Text("No results").foregroundStyle(.secondary) }
+                    if !people.isEmpty {
+                        Section {
+                            ForEach(Array(people.prefix(everyone ? people.count : 4).enumerated()), id: \.element.thread) { i, c in
+                                NavigationLink(value: c.thread) { SearchPersonRow(conversation: c) }
+                                    .tag(Self.personTag(i))
+                                    .accessibilityIdentifier("searchPerson.\(c.thread)")
                             }
-                        }
-                        .accessibilityIdentifier("searchHit.\(m.id)")
+                            if people.count > 4 && !everyone {
+                                Button("Show All (\(people.count))") { withAnimation { everyone = true } }.font(.v(.subheadline))
+                            }
+                        } header: { Text("Conversations").font(.v(.headline)).foregroundStyle(.primary).textCase(nil) }
+                    }
+                    if !texts.isEmpty {
+                        Section {
+                            ForEach(texts) { m in
+                                NavigationLink(value: m.thread) { SearchTextRow(message: m, typed: found?.query ?? "") }
+                                    .accessibilityIdentifier("searchHit.\(m.id)")
+                            }
+                        } header: { Text("Messages").font(.v(.headline)).foregroundStyle(.primary).textCase(nil) }
                     }
                 } else {
                     let top = pins, up = Set(top.map(\.thread)), rows = visibleConversations.filter { !up.contains($0.thread) }
                     if !top.isEmpty {
                         PinnedGrid(pins: top, editing: pinning, open: { path = [$0] }) { conversationMenu($0) }
-                            .listRowInsets(EdgeInsets(top: 12, leading: 0, bottom: 6, trailing: 0))
+                            .listRowInsets(EdgeInsets(top: 14, leading: 0, bottom: 12, trailing: 0))
                             .listRowSeparator(.hidden).listRowBackground(Color.clear)
                     }
                     ForEach(rows) { c in
@@ -222,6 +239,9 @@ struct MessagesView: View {
                 Text("You will not receive phone calls or messages from people on the block list.")
             }
             .searchable(text: $search, prompt: Text("Search messages"))
+            .task(id: SearchWish(typed: search, texts: search.isEmpty ? 0 : model.data.sms.count)) { await look() }
+            // Made ready while the list is looked at: the first letter then has as little to do as the others.
+            .task { await Self.finder.prepare(model.data.sms) }
             .scrollDismissesKeyboard(.immediately)
             .refreshable { model.requestSync() }
             }
@@ -328,11 +348,73 @@ struct MessagesView: View {
         }
     }
 
-    private var searchHits: [Sms] {
-        let q = search.lowercased()
-        _ = q
-        return model.data.sms.filter { SearchText.matches(search, names: [$0.body, model.name(for: $0.addr) ?? ""], numbers: [$0.addr]) }
-            .sorted { $0.date > $1.date }.prefix(200).map { $0 }
+    // MARK: search
+
+    private static let finder = MessageSearch()
+    private struct SearchWish: Equatable { let typed: String; let texts: Int }
+
+    /// The rows of people have places of their own among the list's tags: a text's id is a number too.
+    private static func personTag(_ i: Int) -> Int64 { Int64.min + 1000 + Int64(i) }
+    private static func personPlace(_ tag: Int64) -> Int? { tag < Int64.min + 1_000_000 ? Int(tag - (Int64.min + 1000)) : nil }
+
+    private var people: [Conversation] {
+        guard let found, !found.people.isEmpty else { return [] }
+        let all = Dictionary(model.conversations.map { ($0.thread, $0) }, uniquingKeysWith: { a, _ in a })
+        return found.people.compactMap { all[$0] }
+    }
+
+    private func look() async {
+        guard !search.trimmingCharacters(in: .whitespaces).isEmpty else { found = nil; everyone = false; return }
+        // While letters come quickly only the last one is looked for.
+        if found != nil { try? await Task.sleep(nanoseconds: 60_000_000) }
+        if Task.isCancelled { return }
+        let r = await Self.finder.find(search, in: model.data.sms, names: model.nameIndex)
+        guard !Task.isCancelled, let r else { return }
+        found = r
+    }
+}
+
+/// A conversation found by its person.
+private struct SearchPersonRow: View {
+    @Environment(\.appModel) private var model
+    let conversation: Conversation
+
+    var body: some View { WithPerceptionTracking { bodyContent } }
+
+    private var bodyContent: some View {
+        HStack(spacing: 12) {
+            Avatar(name: model.displayName(conversation.address), photo: model.photo(for: conversation.address), size: 40)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(model.displayName(conversation.address)).font(.v(.body).weight(.semibold)).lineLimit(1)
+                Text(MessageText.plain(conversation.last.body)).font(.v(.subheadline)).foregroundStyle(.secondary).lineLimit(1)
+            }
+        }
+    }
+}
+
+/// A text with the words in it, which stand out.
+private struct SearchTextRow: View {
+    @Environment(\.appModel) private var model
+    let message: Sms
+    let typed: String
+
+    var body: some View { WithPerceptionTracking { bodyContent } }
+
+    private var bodyContent: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(model.displayName(message.addr)).font(.v(.subheadline).weight(.semibold)).lineLimit(1)
+                Spacer(minLength: 8)
+                Text(shortTime(message.date)).font(.v(.footnote)).foregroundStyle(.secondary).fixedSize()
+            }
+            Text(marked).font(.v(.subheadline)).foregroundStyle(.secondary).lineLimit(2)
+        }
+    }
+
+    private var marked: AttributedString {
+        var s = AttributedString(MessageSearch.excerpt(MessageText.plain(message.body), for: typed))
+        if let r = s.range(of: typed.trimmingCharacters(in: .whitespaces), options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive]) { s[r].foregroundColor = .primary }
+        return s
     }
 }
 
@@ -405,6 +487,7 @@ enum TextSide {
 
 struct ThreadView: View {
     @Environment(\.appModel) private var model
+    @Environment(\.router) private var router
     let thread: Int64
     @State private var sub: Int?
     @State private var confirmDelete = false
@@ -591,9 +674,9 @@ struct ThreadView: View {
         }
         // Behind the bar, the composer and the keyboard too: it does not move when they come and go.
         .background { if let look { ChatBackdrop(look: look).ignoresSafeArea(.all).accessibilityElement().accessibilityIdentifier("thread.background") } }
-        .sheet(isPresented: $info) {
-            ConversationSheet(address: address).environment(\.appModel, AppModel.shared).environment(\.router, Router.shared)
-        }
+        .navigationDestination(isPresented: $info) { ConversationPage(address: address, thread: thread) }
+        // Another conversation is asked for (a notification): not under the page behind this one's name.
+        .onChangeCompat(of: router.openThread) { t in if t != nil { info = false } }
         .navigationBarBackButtonHidden(selecting)
         // Like Messages: no tab bar inside a conversation (it sat under the composer and the keyboard).
         .toolbar(.hidden, for: .tabBar)
@@ -822,7 +905,8 @@ struct Bubble: View {
 
     /// The other side's bubble: on a background a little of it shines through.
     static func incoming(_ tone: ChatTone?, _ scheme: ColorScheme) -> Color {
-        tone == nil ? Color(.systemGray5) : scheme == .dark ? Color(white: 0.15).opacity(0.84) : Color.white.opacity(0.88)
+        guard let tone else { return Color(.systemGray5) }
+        return scheme == .dark ? Color(white: 0.22).opacity(tone == .bright ? 0.66 : 0.52) : .white.opacity(tone == .bright ? 0.7 : 0.8)
     }
 
     /// Only texts that reached or left the Android phone can be quoted.
@@ -865,7 +949,7 @@ struct Bubble: View {
                     .tint(mine ? .white : Color("AccentColor"))
                     .padding(.horizontal, 13).padding(.vertical, 8)
                     .foregroundStyle(mine ? .white : .primary)
-                    .background(mine ? Color.green : Self.incoming(tone, scheme), in: BubbleShape(mine: onRight, tail: tail))
+                    .background { BubbleFace(mine: mine, onRight: onRight, tail: tail, tone: tone, scheme: scheme) }
                     .contentShape(.contextMenuPreview, BubbleShape(mine: onRight, tail: false))
                     .environment(\.openURL, OpenURLAction { url in handle(url) })
                     // Double tap, as in Messages; simultaneous so links in the bubble keep working.

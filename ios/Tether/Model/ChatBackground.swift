@@ -4,70 +4,131 @@ import ImageIO
 import TetherCore
 import UIKit
 
-/// SimBridge: what is behind a conversation, as in Messages since iOS 26: a photo, two colours, or a sky, water or aurora
-/// that moves. Texts carry none: only this iPhone shows it.
+/// SimBridge: what is behind a conversation, as in Messages since iOS 26: a photo, or a drawing that moves: silk in two
+/// colours, a sky, water, an aurora. Texts carry none: only this iPhone shows it.
 struct ChatBackground: Codable, Equatable, Hashable {
     enum Kind: String, Codable, CaseIterable, Identifiable { case photo, color, sky, water, aurora; var id: String { rawValue } }
 
     var kind: Kind
     /// Which of the kind's styles.
     var style = 0
-    /// Color: its two colours (0…255, Display P3), top and bottom.
+    /// Color: two colours of one's own (0…255, Display P3).
     var colors: [[Double]]?
     /// Photo: the file it is kept in.
     var photo: String?
     /// Photo: whether it is bright, so the small letters on it are dark.
     var bright: Bool?
 
+    /// Which of the drawings (ChatScenes).
+    enum Drawing: Int { case sky, water, pool, aurora, silk }
+
     struct Scene: Equatable, Hashable {
-        let kind: Kind
         let name: String
-        /// The ground from top to bottom, then the clouds' light and shade, the light on the water, or the aurora's upper end.
-        let colors: [Int]
-        /// How much cloud, light or aurora.
-        let amount: Float
-        var stars: Float = 0
-        var bright = false
+        let drawing: Drawing
+        /// Eight colours; what each is for says the drawing.
+        let colors: [SIMD4<Float>]
+        let set: SIMD4<Float>
+        /// Bright enough that the small letters on it are dark.
+        let bright: Bool
+
+        init(_ name: String, _ drawing: Drawing, _ hex: [Int], _ set: SIMD4<Float>, bright: Bool = false) {
+            self.name = name; self.drawing = drawing; self.set = set; self.bright = bright
+            var c: [SIMD4<Float>] = hex.map { v in
+                let r = Float((v >> 16) & 255), g = Float((v >> 8) & 255), b = Float(v & 255)
+                return SIMD4<Float>(r / 255, g / 255, b / 255, 1)
+            }
+            while c.count < 8 { c.append(SIMD4<Float>(0, 0, 0, 1)) }
+            colors = c
+        }
     }
 
-    static let scenes: [Kind: [Scene]] = [
-        .sky: [Scene(kind: .sky, name: "Day", colors: [0x2f7fd6, 0x5aa3e6, 0x8fc6f0, 0xc7e4f7, 0xffffff, 0xa9c4dc], amount: 0.56, bright: true),
-               Scene(kind: .sky, name: "Haze", colors: [0x8fa9bd, 0xa9bccb, 0xc6cfd4, 0xddd9d0, 0xf4f2ec, 0xa7b4bf], amount: 0.62, bright: true),
-               Scene(kind: .sky, name: "Sunset", colors: [0x3b4a86, 0x9a6a9a, 0xf08a62, 0xffc27a, 0xffd9a8, 0xa8627c], amount: 0.56),
-               Scene(kind: .sky, name: "Dusk", colors: [0x141c42, 0x33366e, 0x6b5494, 0xb87a96, 0xc99ab4, 0x3a3667], amount: 0.56, stars: 0.5),
-               Scene(kind: .sky, name: "Night", colors: [0x050914, 0x0b1430, 0x142448, 0x1f3560, 0x44587f, 0x0e1830], amount: 0.52, stars: 1),
-               Scene(kind: .sky, name: "Overcast", colors: [0x3c4652, 0x55606c, 0x6d7780, 0x868d92, 0xa9b0b4, 0x3f4852], amount: 0.72)],
-        .water: [Scene(kind: .water, name: "Light", colors: [0x9fe3e0, 0x6fcbd4, 0x4bb0c8, 0x3796b8, 0xf2fff8], amount: 0.5, bright: true),
-                 Scene(kind: .water, name: "Deep", colors: [0x0e6d8c, 0x0a5276, 0x073a5c, 0x052540, 0x9fe6f0], amount: 0.5),
-                 Scene(kind: .water, name: "Dark", colors: [0x0a2036, 0x08192c, 0x061322, 0x040c18, 0x5fa6c8], amount: 0.45)],
-        .aurora: [Scene(kind: .aurora, name: "Green", colors: [0x040a18, 0x0a1c2a, 0x7dffc0, 0x25d69a, 0x3a6fd8], amount: 0.85),
-                  Scene(kind: .aurora, name: "Purple", colors: [0x0a0618, 0x1a1030, 0xff8ad0, 0xa04cf0, 0x3a3ac8], amount: 0.8),
-                  Scene(kind: .aurora, name: "Blue", colors: [0x030a1c, 0x0a1a34, 0x9af0ff, 0x2c9cf0, 0x5038c8], amount: 0.8),
-                  Scene(kind: .aurora, name: "Ember", colors: [0x10060c, 0x260e14, 0xffd08a, 0xf0603c, 0xa02870], amount: 0.75)],
+    static let skyStyles: [Scene] = [
+        Scene("Dusk", .sky, [0x0a0a1c, 0x0c0a1e, 0x0b1a3e, 0x1d4260, 0xa49a78, 0x6e2418, 0x96403c, 0x120d18], SIMD4<Float>(0.95, 0.25, -1, 2.0)),
+        Scene("Haze", .sky, [0x4a6172, 0x6f8c99, 0x98b0ab, 0xb9d2bd, 0xe6deb4, 0xe6d9a4, 0xf0c79c, 0xa59c8f], SIMD4<Float>(1.05, 0, 1, 5.3)),
+        Scene("Sunset", .sky, [0x1f3a52, 0x2c5a72, 0x4a7e84, 0x8f9384, 0xd08d74, 0xb67f68, 0xf2714e, 0x5a4652], SIMD4<Float>(1.05, 0, -1, 8.1)),
+        Scene("Clear Sky", .sky, [0x3058b8, 0x3f74cf, 0x5b9ae8, 0x80bcf8, 0x86c2f0, 0x8fc6e2, 0xffffff, 0xa9cdf0], SIMD4<Float>(1.05, 0, 1, 11.7)),
+        Scene("Sunrise", .sky, [0xb4cee0, 0xdfe9ee, 0xf8f1df, 0xf4d3a2, 0xdf9c6c, 0xb25c46, 0xf0b9a0, 0x8a6f7c], SIMD4<Float>(0.95, 0, -1, 3.6), bright: true),
+        Scene("Dawn", .sky, [0xa287a9, 0x97a6c0, 0x9dc2c2, 0xd6b0a4, 0xe58d80, 0x84526a, 0xe9a0a8, 0xab6f92], SIMD4<Float>(1.00, 0, 1, 14.2)),
+        Scene("Night", .sky, [0x04060f, 0x070d22, 0x0c1836, 0x13264c, 0x1c365e, 0x24406a, 0x3f5580, 0x0c1630], SIMD4<Float>(0.90, 1, 1, 9.4)),
     ]
-    /// Color's own pairs.
-    static let pairs: [(name: String, top: [Double], bottom: [Double])] = [
-        ("Blue", [96, 158, 246], [36, 66, 150]), ("Purple", [170, 120, 240], [70, 44, 140]), ("Pink", [250, 160, 190], [178, 70, 130]),
-        ("Orange", [252, 186, 110], [212, 88, 62]), ("Green", [130, 206, 160], [28, 98, 88]), ("Graphite", [92, 98, 112], [24, 26, 34]),
+    static let waterStyles: [Scene] = [
+        Scene("Light", .water, [0x2f6a94, 0x4a9dba, 0x9ab9cf, 0xb4bccb, 0xa3adc0, 0x7f92ad, 0xf6f2f4, 0], SIMD4<Float>(1.0, 0, 0, 0)),
+        Scene("Dark", .water, [0x04101f, 0x10293c, 0x1f4456, 0x2f4a5c, 0x344858, 0x1c2a38, 0x8f9fc0, 0], SIMD4<Float>(0.8, 0, 0, 0)),
+        Scene("Pool", .pool, [0x9fe3e0, 0x7fd2d8, 0x62c2d0, 0x4bb0c8, 0x3fa2bf, 0x3796b8, 0xf2fff8, 0], SIMD4<Float>(0.5, 0, 0, 0), bright: true),
+        Scene("Deep", .pool, [0x0e6d8c, 0x0c5e80, 0x0a5276, 0x084468, 0x073a5c, 0x052540, 0x9fe6f0, 0], SIMD4<Float>(0.5, 0, 0, 0)),
+    ]
+    static let auroraStyles: [Scene] = [
+        Scene("Green", .aurora, [0x04060f, 0x0c3450, 0x2fd6b0, 0x35a8f2, 0x1c5a78, 0x34308c, 0x9cf6ff, 0], SIMD4<Float>(0.92, 0, 0, 0.0)),
+        Scene("Purple", .aurora, [0x06061a, 0x1e1258, 0x8a4cf0, 0xc04af0, 0x4a1070, 0x35067c, 0xe0e4ff, 0], SIMD4<Float>(0.92, 0, 0, 4.4)),
+        Scene("Pink", .aurora, [0x0c0a18, 0x3a1226, 0xe0508c, 0xc040c0, 0x6a1c30, 0x4a0c3a, 0xffe2cc, 0], SIMD4<Float>(0.92, 0, 0, 7.9)),
     ]
 
-    var scene: Scene? { Self.scenes[kind].map { $0[min(max(style, 0), $0.count - 1)] } }
+    /// Color: the one colour, the one between, the other, a pale one, and how the folds lie.
+    struct Silk { let name: String; let a, mid, b, pale: Int; let lie: Float }
+    static let silks: [Silk] = [
+        Silk(name: "Apricot", a: 0xdcc6f0, mid: 0xf2a4b8, b: 0xf4b04a, pale: 0xc9c2e4, lie: 0),
+        Silk(name: "Berry", a: 0xd8e6f0, mid: 0xb79ae6, b: 0xe8504e, pale: 0xb8c0ec, lie: 2.3),
+        Silk(name: "Ocean", a: 0x9ad8ee, mid: 0x5a9cf0, b: 0x2848c8, pale: 0xc4ecf0, lie: 4.1),
+        Silk(name: "Forest", a: 0xd4ecc0, mid: 0x74c4a0, b: 0x1f7a6a, pale: 0xf0f2c8, lie: 5.7),
+        Silk(name: "Violet", a: 0xc4b0fa, mid: 0x8e66ec, b: 0x4a24b0, pale: 0xe8dcff, lie: 3.2),
+        Silk(name: "Ink", a: 0x2c3044, mid: 0x3a3f6c, b: 0x7a86e0, pale: 0x15171f, lie: 7.2),
+    ]
+
+    /// The names of a kind's styles.
+    static func styles(_ kind: Kind) -> [String] {
+        switch kind {
+        case .photo: return ChatPhoto.styles
+        case .color: return silks.map(\.name)
+        case .sky: return skyStyles.map(\.name)
+        case .water: return waterStyles.map(\.name)
+        case .aurora: return auroraStyles.map(\.name)
+        }
+    }
+
+    private func nearest(_ count: Int) -> Int { min(max(style, 0), count - 1) }
+
+    var scene: Scene? {
+        switch kind {
+        case .photo: return nil
+        case .sky: return Self.skyStyles[nearest(Self.skyStyles.count)]
+        case .water: return Self.waterStyles[nearest(Self.waterStyles.count)]
+        case .aurora: return Self.auroraStyles[nearest(Self.auroraStyles.count)]
+        case .color:
+            let k = Self.silks[nearest(Self.silks.count)]
+            guard let own = ownColors else { return Scene(k.name, .silk, [k.a, k.mid, k.b, k.pale], SIMD4<Float>(0, 0, 0, k.lie), bright: Self.light(pair[0]) > 150) }
+            let a = own[0], b = own[1], dark = Self.light(a) < 110
+            return Scene(k.name, .silk, [Self.hex(a), Self.hex(Self.between(a, b)), Self.hex(b), Self.hex(a.map { dark ? $0 * 0.6 : $0 + (255 - $0) * 0.35 })],
+                         SIMD4<Float>(0, 0, 0, k.lie), bright: Self.light(a) > 150)
+        }
+    }
+
+    private static func light(_ c: [Double]) -> Double { 0.2125 * c[0] + 0.7154 * c[1] + 0.0721 * c[2] }
+    static func hex(_ c: [Double]) -> Int {
+        let v = c.map { Int(min(max($0, 0), 255).rounded()) }
+        return v[0] << 16 | v[1] << 8 | v[2]
+    }
+    static func numbers(_ v: Int) -> [Double] { [Double((v >> 16) & 255), Double((v >> 8) & 255), Double(v & 255)] }
+
+    /// The colour in the middle of two, as strong as they are: their plain average is often a grey.
+    private static func between(_ a: [Double], _ b: [Double]) -> [Double] {
+        let m = zip(a, b).map { ($0 + $1) / 2 }, grey = light(m)
+        func strength(_ c: [Double]) -> Double { (c.max() ?? 0) - (c.min() ?? 0) }
+        let k = min((strength(a) + strength(b)) / 2 / max(strength(m), 8), 2.2)
+        return m.map { min(max(grey + ($0 - grey) * max(k, 1), 0), 255) }
+    }
+
+    /// The two colours chosen by hand.
+    private var ownColors: [[Double]]? { colors.flatMap { c in c.count == 2 && c.allSatisfy { $0.count == 3 } ? c : nil } }
 
     /// The two colours of Color.
     var pair: [[Double]] {
-        if let colors, colors.count == 2, colors.allSatisfy({ $0.count == 3 }) { return colors }
-        let p = Self.pairs[min(max(style, 0), Self.pairs.count - 1)]
-        return [p.top, p.bottom]
+        if let own = ownColors { return own }
+        let k = Self.silks[nearest(Self.silks.count)]
+        return [Self.numbers(k.a), Self.numbers(k.b)]
     }
 
     /// Bright enough that the small letters on it have to be dark.
-    var isBright: Bool {
-        switch kind {
-        case .photo: return bright ?? false
-        case .color: return pair.map { 0.2125 * $0[0] + 0.7154 * $0[1] + 0.0721 * $0[2] }.reduce(0, +) / 2 > 165
-        case .sky, .water, .aurora: return scene?.bright ?? false
-        }
-    }
+    var isBright: Bool { kind == .photo ? bright ?? false : scene?.bright ?? false }
 }
 
 /// Every conversation's background, by person (SpamChoices.key), with the photos' files.

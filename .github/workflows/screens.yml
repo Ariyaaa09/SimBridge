@@ -117,7 +117,7 @@ jobs:
         if: always()
         run: |
           set -o pipefail
-          cd ios/TetherCore && swift test --filter 'WakeBeaconTests|PersonPictureTests|AudioRoute|AdText|RecordingMix|PosterDesign|SharedThreads|Contract' 2>&1 | tail -25
+          cd ios/TetherCore && swift test --filter 'WakeBeaconTests|PersonPictureTests|AudioRoute|AdText|RecordingMix|PosterDesign|SharedThreads|Contract|MessageSearch|SearchTests|UtilTests' 2>&1 | tail -25
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: screens, path: out }

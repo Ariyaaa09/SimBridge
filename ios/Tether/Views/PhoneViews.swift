@@ -226,7 +226,16 @@ struct RecentsView: View {
         var list = model.data.recents
         if missedOnly { list = list.filter { $0.type == 3 || $0.type == 5 } }
         if !search.isEmpty {
-            list = list.filter { e in SearchText.matches(search, names: [e.name ?? "", model.name(for: e.num) ?? ""], numbers: [e.num]) }
+            let q = SearchText.Query(search)
+            // Somebody who called a hundred times is looked at once.
+            var known: [String: Bool] = [:]
+            list = list.filter { e in
+                let who = e.num + "\n" + (e.name ?? "")
+                if let k = known[who] { return k }
+                let k = q.matches(names: [e.name ?? "", model.name(for: e.num) ?? ""], numbers: [e.num])
+                known[who] = k
+                return k
+            }
         }
         return Array(list.prefix(500))
     }

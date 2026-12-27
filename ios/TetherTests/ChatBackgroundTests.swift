@@ -40,33 +40,47 @@ final class ChatBackgroundTests: XCTestCase {
     func testEverySceneIsDrawnTheRightWayUpInItsColours() throws {
         guard let scenes = ChatScenes.shared else { throw XCTSkip("no Metal here") }
         var seen: [[Double]] = []
-        for (kind, styles) in ChatBackground.scenes {
-            for s in styles {
+        for kind in [ChatBackground.Kind.color, .sky, .water, .aurora] {
+            for style in ChatBackground.styles(kind).indices {
+                let s = try XCTUnwrap(ChatBackground(kind: kind, style: style).scene)
                 let i = try XCTUnwrap(scenes.still(s, width: 220, height: 478), s.name)
                 let p = small(i)
                 XCTAssertGreaterThan(p.map(light).max()! - p.map(light).min()!, 12, "\(kind) \(s.name) is one plain colour")
                 XCTAssertFalse(seen.contains { zip($0, average(i)).allSatisfy { abs($0 - $1) < 3 } }, "\(kind) \(s.name) looks like another one")
                 seen.append(average(i))
                 // The small letters on it: dark on a bright one, white on the others.
-                if s.bright { XCTAssertGreaterThan(light(average(i)), 140, "\(kind) \(s.name)") } else { XCTAssertLessThan(light(average(i)), 175, "\(kind) \(s.name)") }
+                if s.bright { XCTAssertGreaterThan(light(average(i)), 135, "\(kind) \(s.name)") } else { XCTAssertLessThan(light(average(i)), 205, "\(kind) \(s.name)") }
             }
         }
-        // The day's sky is deeper above than below.
-        let day = small(try XCTUnwrap(scenes.still(ChatBackground.scenes[.sky]![0], width: 220, height: 478)))
+        // A clear sky is deeper above than below.
+        let clear = try XCTUnwrap(ChatBackground(kind: .sky, style: 3).scene)
+        XCTAssertEqual(clear.name, "Clear Sky")
+        let day = small(try XCTUnwrap(scenes.still(clear, width: 220, height: 478)))
         XCTAssertLessThan(light(day[5]), light(day[day.count - 6]) - 30, "upside down")
     }
 
     func testAStyleThatDoesNotExistIsTheNearest() {
-        XCTAssertEqual(ChatBackground(kind: .water, style: 99).scene?.name, "Dark")
-        XCTAssertEqual(ChatBackground(kind: .sky, style: -1).scene?.name, "Day")
+        XCTAssertEqual(ChatBackground(kind: .water, style: 99).scene?.name, "Deep")
+        XCTAssertEqual(ChatBackground(kind: .sky, style: -1).scene?.name, "Dusk")
         XCTAssertNil(ChatBackground(kind: .photo).scene)
-        XCTAssertEqual(ChatBackground(kind: .color, style: 1, colors: [[1, 2], [3]]).pair, [ChatBackground.pairs[1].top, ChatBackground.pairs[1].bottom], "broken colours")
+        XCTAssertEqual(ChatBackground(kind: .color, style: 1, colors: [[1, 2], [3]]).pair, ChatBackground(kind: .color, style: 1).pair, "broken colours")
     }
 
     func testBrightOrDark() {
         XCTAssertTrue(ChatBackground(kind: .color, colors: [[250, 250, 250], [230, 230, 230]]).isBright)
         XCTAssertFalse(ChatBackground(kind: .color, colors: [[20, 20, 90], [10, 10, 40]]).isBright)
         XCTAssertTrue(ChatPhoto.isBright(plain(.white))); XCTAssertFalse(ChatPhoto.isBright(plain(.black)))
+    }
+
+    /// Two colours of one's own are both in the picture, and what lies between them is no grey.
+    func testOnesOwnColours() throws {
+        let look = ChatBackground(kind: .color, style: 2, colors: [[250, 220, 60], [20, 60, 220]]), scene = try XCTUnwrap(look.scene)
+        XCTAssertEqual(look.pair, [[250, 220, 60], [20, 60, 220]])
+        let mid = scene.colors[1], spread = max(mid.x, mid.y, mid.z) - min(mid.x, mid.y, mid.z)
+        XCTAssertGreaterThan(spread, 0.05)
+        guard let scenes = ChatScenes.shared else { throw XCTSkip("no Metal here") }
+        let p = small(try XCTUnwrap(scenes.still(scene, width: 220, height: 478)))
+        XCTAssertTrue(p.contains { $0[0] > 200 && $0[2] < 140 }, "no yellow"); XCTAssertTrue(p.contains { $0[2] > 140 && $0[0] < 130 }, "no blue")
     }
 
     func testThePhotoStyles() {

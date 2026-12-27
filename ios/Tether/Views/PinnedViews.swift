@@ -2,8 +2,9 @@ import Perception
 import SwiftUI
 import TetherCore
 
-/// The pinned conversations on top of Messages: three circles in a row, the name below, a blue dot and the newest text in a
-/// bubble while something is unread. In Edit Pins each has a minus, and a finger moves it to another place.
+/// The pinned conversations on top of Messages: three circles in a row, the first name below, a blue dot and the newest text
+/// in a bubble while something is unread (measured on the iPhone's own list: circles of 95 points, 134 from row to row). In
+/// Edit Pins each has a minus, and a finger moves it to another place.
 struct PinnedGrid<Actions: View>: View {
     @Environment(\.appModel) private var model
     @Environment(\.layoutDirection) private var direction
@@ -16,10 +17,9 @@ struct PinnedGrid<Actions: View>: View {
     @State private var held: Conversation?
     @State private var finger = CGPoint.zero
 
-    private static var side: CGFloat { 12 }
-    private var column: CGFloat { (UIScreen.main.bounds.width - 2 * Self.side) / 3 }
-    private var circle: CGFloat { min(column * 0.7, 108) }
-    private var row: CGFloat { circle + 52 }
+    private var column: CGFloat { UIScreen.main.bounds.width / 3 }
+    private var circle: CGFloat { min(column * 0.648, 112) }
+    private var row: CGFloat { circle + 39 }
 
     var body: some View { WithPerceptionTracking { bodyContent } }
 
@@ -35,7 +35,6 @@ struct PinnedGrid<Actions: View>: View {
                 .frame(maxWidth: .infinity)
             }
         }
-        .padding(.horizontal, Self.side)
         .overlay(alignment: .topLeading) {
             if let held {
                 cell(held).scaleEffect(1.08).shadow(color: .black.opacity(0.3), radius: 12, y: 6)
@@ -50,14 +49,17 @@ struct PinnedGrid<Actions: View>: View {
     }
 
     private func cell(_ c: Conversation) -> some View {
-        PinnedCell(conversation: c, circle: circle, width: column, height: row, editing: editing, open: { open(c.thread) },
+        PinnedCell(conversation: c, name: short(c), circle: circle, width: column, height: row, editing: editing, open: { open(c.thread) },
                    unpin: { withAnimation { model.setPinned(c.address, false) } }) { actions(c) }
     }
+
+    /// The first name, as Messages shows it, unless it is a title or two of the pinned share it.
+    private func short(_ c: Conversation) -> String { PinName.short(model.displayName(c.address), others: pins.filter { $0.id != c.id }.map { model.displayName($0.address) }, known: model.name(for: c.address) != nil) }
 
     /// The place under a point of the grid.
     private func place(_ p: CGPoint) -> Int {
         let width = UIScreen.main.bounds.width, x = direction == .rightToLeft ? width - p.x : p.x
-        let first = pins.count < 3 ? (width - CGFloat(pins.count) * column) / 2 : Self.side
+        let first = pins.count < 3 ? (width - CGFloat(pins.count) * column) / 2 : 0
         let col = min(max(Int(((x - first) / column).rounded(.down)), 0), min(pins.count, 3) - 1), line = max(Int(p.y / row), 0)
         return min(line * 3 + col, pins.count - 1)
     }
@@ -75,6 +77,8 @@ struct PinnedGrid<Actions: View>: View {
 private struct PinnedCell<Actions: View>: View {
     @Environment(\.appModel) private var model
     let conversation: Conversation
+    /// The short one.
+    let name: String
     let circle, width, height: CGFloat
     let editing: Bool
     let open: () -> Void
@@ -84,28 +88,30 @@ private struct PinnedCell<Actions: View>: View {
     var body: some View { WithPerceptionTracking { bodyContent } }
 
     @ViewBuilder private var bodyContent: some View {
-        let name = model.displayName(conversation.address), unread = conversation.unread > 0
+        let full = model.displayName(conversation.address), unread = conversation.unread > 0
         Button { if !editing { open() } } label: {
             VStack(spacing: 7) {
-                Avatar(name: name, photo: model.photo(for: conversation.address), size: circle)
-                    .overlay(alignment: .top) { if unread && !editing { said } }
+                Avatar(name: full, photo: model.photo(for: conversation.address), size: circle)
+                    // A little of its own light below it.
+                    .background { Avatar(name: "", photo: model.photo(for: conversation.address), size: circle).blur(radius: 9).opacity(0.42).offset(y: 6).accessibilityHidden(true) }
+                    .overlay { if unread && !editing { PinnedText(text: MessageText.plain(conversation.last.body), circle: circle, widest: width - 6) } }
                 HStack(spacing: 5) {
-                    if unread { Circle().fill(Color.blue).frame(width: 9, height: 9).accessibilityHidden(true) }
-                    Text(name).font(.v(.footnote)).foregroundStyle(.secondary).lineLimit(1)
+                    if unread { Circle().fill(Color.blue).frame(width: 10.6, height: 10.6).accessibilityHidden(true) }
+                    Text(name).font(.v(.caption).weight(.medium)).foregroundStyle(.secondary).lineLimit(1)
                     if model.isMuted(conversation.thread) {
                         Image(systemName: "bell.slash.fill").font(.system(size: 10)).foregroundStyle(.secondary).accessibilityHidden(true)
                     }
                 }
                 .frame(maxWidth: width - 10)
             }
-            .frame(width: width, height: height - 8)
+            .frame(width: width, height: height, alignment: .top)
             .contentShape(Rectangle())
             .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 26, style: .continuous))
         }
         .buttonStyle(.plain)
         .contextMenu { if !editing { actions() } }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(name))
+        .accessibilityLabel(Text(full))
         .accessibilityValue(Text(unread ? MessageText.plain(conversation.last.body) : ""))
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("pin.\(conversation.thread)")
@@ -116,31 +122,63 @@ private struct PinnedCell<Actions: View>: View {
                         .frame(width: 26, height: 26).background(Color(.systemGray3), in: Circle()).padding(8).contentShape(Circle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(Text("Unpin \(name)"))
+                .accessibilityLabel(Text("Unpin \(full)"))
                 .accessibilityIdentifier("pin.remove.\(conversation.thread)")
-                .offset(x: -circle * 0.37, y: (height - circle - 52) / 2)
+                .offset(x: -circle * 0.37, y: -9)
             }
         }
         .frame(width: width, height: height)
     }
+}
 
-    /// The newest text over the picture's upper edge, with the two dots of a thought.
-    private var said: some View {
-        let text = MessageText.plain(conversation.last.body), color = Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(white: 0.23, alpha: 1) : UIColor(white: 0.9, alpha: 1) })
-        return Text(text).font(.v(.caption)).foregroundStyle(.primary).lineLimit(2).multilineTextAlignment(.leading)
+/// The newest unread text over a pinned picture: a short one large at its upper right, a longer one in smaller letters over
+/// its lower part, each with a tail towards the picture.
+private struct PinnedText: View {
+    let text: String
+    let circle, widest: CGFloat
+
+    private static let color = Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(white: 0.215, alpha: 0.97) : UIColor(white: 0.91, alpha: 0.98) })
+
+    var body: some View {
+        let short = text.count <= 7 && !text.contains("\n")
+        Text(text).font(.v(short ? .body : .footnote)).foregroundStyle(.primary).lineLimit(short ? 1 : 2).multilineTextAlignment(.leading)
             .environment(\.layoutDirection, TextSide.rightToLeft(text) ? .rightToLeft : .leftToRight)
-            .padding(.horizontal, 11).padding(.vertical, 6)
-            .background(color, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
-            .overlay(alignment: .bottom) {
-                Circle().fill(color).frame(width: 10, height: 10).offset(x: -8, y: 5)
+            .padding(.horizontal, short ? 14 : 10).padding(.vertical, 5)
+            .background { RoundedRectangle(cornerRadius: short ? 17 : 13, style: .continuous).fill(Self.color) }
+            .background(alignment: short ? .bottom : .topTrailing) {
+                PinTail().fill(Self.color).frame(width: 12, height: 9)
+                    .scaleEffect(y: short ? 1 : -1).offset(x: short ? -2 : -34, y: short ? 7 : -6)
             }
-            .overlay(alignment: .bottom) {
-                Circle().fill(color).frame(width: 5, height: 5).offset(x: -2, y: 13)
-            }
-            .shadow(color: .black.opacity(0.16), radius: 4, y: 1)
-            .frame(width: width - 8)
+            .shadow(color: .black.opacity(0.22), radius: 5, y: 2)
+            .frame(maxWidth: widest)
             .fixedSize(horizontal: false, vertical: true)
-            .alignmentGuide(.top) { $0.height * 0.42 }
+            .offset(x: short ? circle * 0.29 : 0, y: short ? -circle * 0.40 : circle * 0.33)
+    }
+}
+
+/// The small tail of such a bubble, pointing down.
+private struct PinTail: Shape {
+    func path(in r: CGRect) -> Path {
+        var p = Path()
+        p.move(to: CGPoint(x: r.minX, y: r.minY))
+        p.addQuadCurve(to: CGPoint(x: r.midX - 1, y: r.maxY - 1), control: CGPoint(x: r.minX + r.width * 0.34, y: r.minY + 1))
+        p.addQuadCurve(to: CGPoint(x: r.midX + 1.5, y: r.maxY - 1), control: CGPoint(x: r.midX, y: r.maxY + 0.6))
+        p.addQuadCurve(to: CGPoint(x: r.maxX, y: r.minY), control: CGPoint(x: r.maxX - r.width * 0.3, y: r.minY + 1))
+        p.closeSubpath()
+        return p
+    }
+}
+
+/// The name below a pinned picture.
+enum PinName {
+    private static let titles: Set<String> = ["دکتر", "مهندس", "آقای", "آقا", "خانم", "خانوم", "استاد", "حاج", "حاجی", "سید", "dr", "dr.", "mr", "mr.", "mrs", "mrs.", "ms", "ms."]
+
+    /// The first word of a contact's name. All of it when that word is a title, too short to tell, or another one's too.
+    static func short(_ name: String, others: [String], known: Bool) -> String {
+        func first(_ n: String) -> String { n.split(separator: " ").first.map(String.init) ?? n }
+        let f = first(name)
+        guard known, f != name, f.count > 2, !titles.contains(f.lowercased()), !others.contains(where: { first($0) == f }) else { return name }
+        return f
     }
 }
 

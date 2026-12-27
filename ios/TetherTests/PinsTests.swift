@@ -45,6 +45,28 @@ final class PinsTests: XCTestCase {
         XCTAssertEqual(pinned, [1, 2, 4, 3], "there is no such place")
     }
 
+    func testTheNameBelowACircle() {
+        XCTAssertEqual(PinName.short("Mahan Salimi", others: ["Dad"], known: true), "Mahan")
+        XCTAssertEqual(PinName.short("Mahan Salimi", others: ["Mahan Karimi"], known: true), "Mahan Salimi", "two of them")
+        XCTAssertEqual(PinName.short("دکتر احمدی", others: [], known: true), "دکتر احمدی")
+        XCTAssertEqual(PinName.short("+98 912 000 0000", others: [], known: false), "+98 912 000 0000")
+        XCTAssertEqual(PinName.short("Mom", others: [], known: true), "Mom")
+    }
+
+    /// The list's cache: every change is seen.
+    func testTheConversationsFollowEveryChange() {
+        people(2)
+        XCTAssertEqual(m.conversations.count, 2)
+        give([sms(9, thread: 7, addr: number(7), body: "new")])
+        XCTAssertEqual(m.conversations.first { $0.thread == 7 }?.unread, 1)
+        m.markRead(thread: 7)
+        XCTAssertEqual(m.conversations.first { $0.thread == 7 }?.unread, 0)
+        m.moveToSpam(number(7))
+        XCTAssertEqual(m.conversations.first { $0.thread == 7 }?.spam, true)
+        feed(m, wire(MsgType.contactsBatch, ContactsBatch(items: [Contact(id: 1, name: "Ali", phones: [Phone(n: number(7))])], more: false, version: "1", full: true)))
+        XCTAssertEqual(m.conversations.first { $0.thread == 7 }?.spam, false, "in the contacts now")
+    }
+
     /// Texts of a pinned sender stay in Messages, ads too.
     func testAPinnedOneIsNoSpam() {
         let ad = "حراج پایان فصل، ۵۰٪ تخفیف\nلغو11"

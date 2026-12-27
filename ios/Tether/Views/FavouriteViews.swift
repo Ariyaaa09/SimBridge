@@ -148,7 +148,8 @@ private struct PickFavouriteView: View {
     var body: some View { WithPerceptionTracking { bodyContent } }
 
     @ViewBuilder private var bodyContent: some View {
-        let people = model.data.contacts.filter { !$0.starred && !$0.phones.isEmpty && SearchText.matches(search, names: [$0.name], numbers: $0.phones.map(\.n)) }
+        let q = SearchText.Query(search)
+        let people = model.data.contacts.filter { !$0.starred && !$0.phones.isEmpty && q.matches(names: [$0.name], numbers: $0.phones.map(\.n)) }
             .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
         NavigationStack {
             List(people) { c in

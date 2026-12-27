@@ -8,8 +8,12 @@
 - Shortcuts: the action Set Call Background takes a photo.
 - iPhone: conversations can be pinned: up to nine circles on top of Messages with the newest unread text in a bubble. A
   swipe, holding a conversation or Edit › Edit Pins pins it; in Edit Pins a finger moves them.
-- iPhone: a background for each conversation (its name › Backgrounds): a photo in four styles, two colours, or a moving
-  sky, water or aurora. Only this iPhone shows it. Still with Reduce Motion or Low Power Mode.
+- iPhone: a conversation's name opens a page as in Messages: call, the numbers, the contact card, Hide Alerts, Block, and
+  Backgrounds.
+- iPhone: a background for each conversation: a photo in four styles, or a drawing that moves: silk in two colours, a sky
+  (seven of them), water, an aurora. Only this iPhone shows it. It stands still with Reduce Motion or Low Power Mode.
+- iPhone: the search of Messages no longer holds up typing: it works beside the screen and folds every text only once. The
+  people come first, then the texts with the words in them. The list of conversations is worked out once per change.
 
 ## 2.5.0 — 2026-12-26
 

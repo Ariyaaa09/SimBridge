@@ -14,6 +14,7 @@
   (seven of them), water, an aurora. Only this iPhone shows it. It stands still with Reduce Motion or Low Power Mode.
 - iPhone: the search of Messages no longer holds up typing: it works beside the screen and folds every text only once. The
   people come first, then the texts with the words in them. The list of conversations is worked out once per change.
+- iPhone: holding a favourite's card on Calls opens that card's menu; with several cards it could be another one's.
 
 ## 2.5.0 — 2026-12-26
 

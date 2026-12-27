@@ -115,12 +115,14 @@ private struct PinnedCell<Actions: View>: View {
         .frame(width: width, height: height)
     }
 
-    private func circleAndName(_ full: String, _ unread: Bool) -> some View {
+    @ViewBuilder private func circleAndName(_ full: String, _ unread: Bool) -> some View {
+        let said = unread && !editing ? PinnedText.shown(MessageText.plain(conversation.last.body)) : nil
         VStack(spacing: 7) {
             Avatar(name: full, photo: model.photo(for: conversation.address), size: circle)
                 // A little of its own light below it.
                 .background { Avatar(name: "", photo: model.photo(for: conversation.address), size: circle).blur(radius: 9).opacity(0.42).offset(y: 6).accessibilityHidden(true) }
-                .overlay { if unread && !editing { PinnedText(text: MessageText.plain(conversation.last.body), circle: circle, widest: width - 6) } }
+                .overlay(alignment: .top) { if said?.short == true { PinnedText(text: said!.text, short: true, widest: width - 6).offset(x: circle * 0.29, y: -8) } }
+                .overlay(alignment: .bottom) { if said?.short == false { PinnedText(text: said!.text, short: false, widest: width - 6).offset(y: -3) } }
             HStack(spacing: 5) {
                 if unread { Circle().fill(Color.blue).frame(width: 10.6, height: 10.6).accessibilityHidden(true) }
                 Text(name).font(.v(.caption).weight(.medium)).foregroundStyle(.secondary).lineLimit(1)
@@ -139,12 +141,15 @@ private struct PinnedCell<Actions: View>: View {
 /// its lower part, each with a tail towards the picture.
 private struct PinnedText: View {
     let text: String
-    let circle, widest: CGFloat
+    let short: Bool
+    let widest: CGFloat
+
+    /// Up to seven letters are a short one.
+    static func shown(_ text: String) -> (text: String, short: Bool)? { text.isEmpty ? nil : (text, text.count <= 7 && !text.contains("\n")) }
 
     private static let color = Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(white: 0.215, alpha: 0.97) : UIColor(white: 0.91, alpha: 0.98) })
 
     var body: some View {
-        let short = text.count <= 7 && !text.contains("\n")
         Text(text).font(.v(short ? .body : .footnote)).foregroundStyle(.primary).lineLimit(short ? 1 : 2).multilineTextAlignment(.leading)
             .environment(\.layoutDirection, TextSide.rightToLeft(text) ? .rightToLeft : .leftToRight)
             .padding(.horizontal, short ? 14 : 10).padding(.vertical, 5)
@@ -156,7 +161,6 @@ private struct PinnedText: View {
             .shadow(color: .black.opacity(0.22), radius: 5, y: 2)
             .frame(width: widest)   // wider than the picture it lies on
             .fixedSize(horizontal: false, vertical: true)
-            .offset(x: short ? circle * 0.29 : 0, y: short ? -circle * 0.40 : circle * 0.33)
     }
 }
 

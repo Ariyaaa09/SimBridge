@@ -54,8 +54,8 @@ final class PinsUITests: TetherUITestCase {
         sleep(1); shot("favourite-menu")
         tap(button("Contact Info"))
         wait(element("contact.detail"))
+        sleep(2); shot("favourite-card")
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Daniel'")).firstMatch.waitForExistence(timeout: 5), "somebody else's card")
-        sleep(1); shot("favourite-card")
     }
 
     func testPinBySwiping() {

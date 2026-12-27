@@ -74,6 +74,7 @@ struct MessagesView: View {
     private var listSelection: Binding<Set<Int64>> {
         Binding(get: { selecting ? selection : [] }, set: { new in
             if selecting { selection = new; return }
+            if pinning { return }
             if !search.isEmpty {
                 guard let id = new.first else { return }
                 if let place = Self.personPlace(id) { if people.indices.contains(place) { path = [people[place].thread] } }
@@ -166,15 +167,20 @@ struct MessagesView: View {
                             .listRowSeparator(.hidden).listRowBackground(Color.clear)
                     }
                     ForEach(rows) { c in
-                        NavigationLink(value: c.thread) { ConversationRow(conversation: c, draft: draftsOnly ? draft(c) : nil) }.ownChevron()
-                            .disabled(pinning)
-                            .overlay(alignment: .trailing) {
-                                if pinning { PinButton { withAnimation { model.setPinned(c.address, true) } }.accessibilityIdentifier("pin.add.\(c.thread)") }
+                        Group {
+                            if pinning {
+                                HStack(spacing: 4) {
+                                    ConversationRow(conversation: c).accessibilityElement(children: .combine).accessibilityIdentifier("conversation.\(c.thread)")
+                                    PinButton { withAnimation { model.setPinned(c.address, true) } }.accessibilityIdentifier("pin.add.\(c.thread)")
+                                }
+                            } else {
+                                NavigationLink(value: c.thread) { ConversationRow(conversation: c, draft: draftsOnly ? draft(c) : nil) }.ownChevron()
+                                    .accessibilityIdentifier("conversation.\(c.thread)")
                             }
+                        }
                             // On the link, not inside its label, where the list does not see them.
                             .listRowInsets(EdgeInsets(top: 0, leading: 7.7, bottom: 0, trailing: 20))
                             .listRowSeparator(c.thread == rows.first?.thread ? .hidden : .automatic, edges: .top)
-                            .accessibilityIdentifier("conversation.\(c.thread)")
                             .swipeActions(edge: .leading) {
                                 if c.unread > 0 {
                                     Button { model.markRead(threads: [c.thread]) } label: { Label("Read", systemImage: "envelope.open") }

@@ -282,7 +282,6 @@ struct KeypadView: View {
             AddContactView(phone: number).environment(\.appModel, AppModel.shared).environment(\.router, Router.shared)
         }
         .onAppear {
-            if sub == nil { sub = model.keypadSim }
             #if DEBUG
             // -TetherDemoKeypad <digits>: a typed number, to check the as-you-type grouping.
             let args = ProcessInfo.processInfo.arguments
@@ -293,6 +292,9 @@ struct KeypadView: View {
         .onChangeCompat(of: router.keypadNumber) { _ in takeRouted() }
     }
 
+    /// The SIM a call from here takes: the one chosen above the number, while it is in the phone, else the usual one.
+    private var line: Int? { sub.flatMap { s in model.sims.contains { $0.sub == s } ? s : nil } ?? model.keypadSim }
+
     /// Laid out as the iPhone's keypad: every measure is a share of the screen (keys 88 pt on a 440 pt wide one), and
     /// the call button ends at the same height. [area] is this view's place on the screen.
     @ViewBuilder private func pad(in area: CGRect) -> some View {
@@ -300,21 +302,15 @@ struct KeypadView: View {
         let side = min(screen.width * 0.2, screen.height * 0.092)
         let unit = side / 88
         VStack(spacing: 0) {
+            KeypadLine(line: line) { sub = $0 }.frame(height: 29).padding(.top, 2)
             VStack(spacing: 4) {
                 Text(number.isEmpty ? " " : model.formatted(number))
                     .font(.system(size: 38, weight: .regular))
                     .lineLimit(1).minimumScaleFactor(0.5)
                     .environment(\.layoutDirection, .leftToRight)
                     .accessibilityIdentifier("keypad.number")
-                    .contentShape(Rectangle())
-                    .contextMenu {
-                        Button { if let s = UIPasteboard.general.string { number = PhoneNumber.digits(s) } } label: {
-                            Label("Paste", systemImage: "doc.on.clipboard")
-                        }
-                        if !number.isEmpty {
-                            Button { UIPasteboard.general.string = number } label: { Label("Copy", systemImage: "doc.on.doc") }
-                        }
-                    }
+                    .accessibilityAction(named: Text("Paste")) { if let s = UIPasteboard.general.string { paste(s) } }
+                    .accessibilityAction(named: Text("Copy")) { if !number.isEmpty { UIPasteboard.general.string = number } }
                 Group {
                     if let name = model.name(for: number), !number.isEmpty {
                         Text(name).foregroundStyle(.secondary)
@@ -324,10 +320,11 @@ struct KeypadView: View {
                 }
                 .font(.v(.callout))
             }
+            .frame(maxWidth: .infinity)
+            .overlay { NumberEditMenu(number: number, paste: paste) }
             .padding(.horizontal, 32)
-            .padding(.top, max(0, screen.height * 0.102 - area.minY))
+            .padding(.top, max(2, screen.height * 0.102 - area.minY - 31))
             Spacer(minLength: 0)
-            SimPicker(sub: $sub).padding(.bottom, 24 * unit)
             VStack(spacing: 20 * unit) {
                 ForEach(keys.indices, id: \.self) { r in
                     HStack(spacing: 24 * unit) {
@@ -355,7 +352,7 @@ struct KeypadView: View {
                 Button {
                     // Empty: the last dialed number comes back, as in Phone.
                     if number.isEmpty { number = model.data.recents.first { $0.type == 2 }?.num ?? ""; return }
-                    if UssdCode.isValid(number) { model.startUssd(number, sub: sub) } else { model.dial(number, sub: sub) }
+                    if UssdCode.isValid(number) { model.startUssd(number, sub: line) } else { model.dial(number, sub: line) }
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { number = ""; longPressedZero = false }
                 } label: {
                     Image(systemName: "phone.fill").font(.system(size: 33.5 * unit)).foregroundStyle(.white).accessibilityLabel(Text("Call"))
@@ -381,11 +378,67 @@ struct KeypadView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
+    /// The number in what was copied takes the place of the typed one.
+    private func paste(_ copied: String) {
+        let n = PhoneNumber.dialable(copied)
+        if n.isEmpty { model.flash(String(localized: "There is no number in the copied text.")) } else { number = n; longPressedZero = false }
+    }
+
     /// A number from a link the owner did not call yet (cancelled, or the Android phone was not connected).
     private func takeRouted() {
         guard let n = router.keypadNumber else { return }
         number = n
         router.keypadNumber = nil
+    }
+}
+
+/// Above the number, where an iPhone with two SIMs names the line a call takes; a tap lists the others. While the Android
+/// phone is out of reach it says so instead: nothing can be called then.
+struct KeypadLine: View {
+    @Environment(\.appModel) private var model
+    let line: Int?
+    let choose: (Int) -> Void
+
+    var body: some View { WithPerceptionTracking { bodyContent } }
+
+    @ViewBuilder private var bodyContent: some View {
+        if model.isPaired && !model.linkState.isConnected {
+            HStack(spacing: 6) {
+                Circle().fill(model.linkColor).frame(width: 7, height: 7)
+                Text(model.linkText)
+            }
+            .font(.system(size: 14, weight: .medium)).foregroundStyle(.secondary).frame(height: 29)
+            .accessibilityElement(children: .combine).accessibilityIdentifier("keypad.link")
+        } else if model.sims.count > 1, let now = model.sims.first(where: { $0.sub == line }) {
+            Menu {
+                ForEach(model.sims) { sim in
+                    Toggle(isOn: Binding(get: { sim.sub == now.sub }, set: { _ in choose(sim.sub) })) {
+                        Text(name(sim))
+                        Text(detail(sim))
+                    }
+                }
+            } label: {
+                HStack(spacing: 4) {
+                    Text(name(now)).lineLimit(1)
+                    Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold)).foregroundStyle(.secondary)
+                }
+                .font(.system(size: 14, weight: .semibold)).foregroundStyle(.primary)
+                .padding(.horizontal, 12).frame(height: 29).background(Color(.secondarySystemBackground), in: Capsule()).contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("keypad.line")
+        }
+    }
+
+    /// The SIM's own name, as the owner gave it; two of the same are told apart by their place.
+    private func name(_ sim: SimInfo) -> String {
+        let n = sim.name.isEmpty ? sim.carrier : sim.name
+        return n.isEmpty || model.sims.contains { $0.sub != sim.sub && ($0.name.isEmpty ? $0.carrier : $0.name) == n } ? model.simLabel(sim) : n
+    }
+
+    private func detail(_ sim: SimInfo) -> String {
+        if let n = sim.number, !n.isEmpty { return model.formatted(n) }
+        return sim.carrier.isEmpty || sim.carrier == name(sim) ? String(localized: "SIM \(sim.slot + 1)") : sim.carrier
     }
 }
 

@@ -654,3 +654,6 @@
 "First color" = "رنگ اول";
 "Second color" = "رنگ دوم";
 "Clear Sky" = "آسمان صاف";
+
+/* 2.6.1: paste on the Keypad */
+"There is no number in the copied text." = "در متن کپی‌شده شماره‌ای نیست.";

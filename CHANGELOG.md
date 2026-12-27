@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.6.1 — 2026-12-28
+
+- iPhone: Copy and Paste on the Keypad as in Phone: holding the place above the keys opens iOS's own menu, also while
+  nothing is typed (until now only a gap the width of a space could be held). Paste takes the number or carrier code out
+  of a longer text, and * and # stay.
+- iPhone: the status of the Android phone moved from the Keypad to the card on top of Settings. The Keypad names the SIM
+  above the number, as an iPhone with two SIMs does; a tap changes it. Only while the phone is out of reach it says that.
+- iPhone: with two SIMs and none set as the default on the Android phone, the question which SIM to use is asked on the
+  iPhone, not on the Android phone's screen.
+
 ## 2.6.0 — 2026-12-27
 
 - iPhone: a call with somebody who has no poster shows the owner's wallpaper, blurred, as the iPhone's own calls do, in

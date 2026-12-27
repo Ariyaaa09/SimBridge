@@ -30,7 +30,13 @@ final class CallSimTests: XCTestCase {
     func testPhoneDefaultKeepsTheConversationSimThenThePhones() {
         XCTAssertEqual(CallSim.decide(.phoneDefault, remembered: 2, phoneDefault: 3, sims: two), .dial(2))
         XCTAssertEqual(CallSim.decide(.phoneDefault, remembered: nil, phoneDefault: 3, sims: two), .dial(3))
-        XCTAssertEqual(CallSim.decide(.phoneDefault, remembered: nil, phoneDefault: nil, sims: two), .dial(nil))
+    }
+
+    /// The Android phone set to ask each time: asked here, not on its own screen.
+    func testWithoutADefaultTheQuestionIsAskedHere() {
+        XCTAssertEqual(CallSim.decide(.phoneDefault, remembered: nil, phoneDefault: nil, sims: two), .ask)
+        XCTAssertEqual(CallSim.decide(.phoneDefault, remembered: 2, phoneDefault: nil, sims: two), .dial(2))
+        XCTAssertEqual(CallSim.decide(.phoneDefault, remembered: nil, phoneDefault: nil, sims: [3]), .dial(nil))
     }
 
     /// The setting's SIM wins over a SIM picked for texts in one conversation.
@@ -65,6 +71,10 @@ final class CallSimTests: XCTestCase {
         XCTAssertEqual(CallSim.keypadStart(.ask, phoneDefault: 3, sims: two), 3)
         XCTAssertEqual(CallSim.keypadStart(.phoneDefault, phoneDefault: 3, sims: two), 3)
         XCTAssertEqual(CallSim.keypadStart(.sim(7), phoneDefault: 3, sims: two), 3)
+        XCTAssertEqual(CallSim.keypadStart(.phoneDefault, phoneDefault: nil, last: 2, sims: two), 2, "the one called with last")
+        XCTAssertEqual(CallSim.keypadStart(.phoneDefault, phoneDefault: nil, last: 9, sims: two), two.first)
+        XCTAssertEqual(CallSim.keypadStart(.phoneDefault, phoneDefault: 3, last: 2, sims: two), 3)
+        XCTAssertNil(CallSim.keypadStart(.phoneDefault, phoneDefault: nil, last: 2, sims: [2]))
     }
 
     /// The model reads the stored setting and the Android phone's SIMs: with "Ask every time" a call waits for the

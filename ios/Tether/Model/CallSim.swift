@@ -59,15 +59,18 @@ enum CallSim {
         case .sim(let s): return .dial(s)
         case .phoneDefault:
             if let r = remembered, sims.isEmpty || sims.contains(r) { return .dial(r) }
+            // Two SIMs and no default: the Android phone would ask on its own screen, where nobody looks (2.6.1).
+            if phoneDefault == nil && sims.count > 1 { return .ask }
             return .dial(phoneDefault)
         }
     }
 
-    /// The SIM the Keypad's SIM button starts on: the setting's SIM, else the Android phone's default ("Ask every
-    /// time" too: the Keypad shows its SIM, which is already the choice).
-    static func keypadStart(_ setting: CallSimSetting, phoneDefault: Int?, sims: [Int]) -> Int? {
+    /// The SIM named above the Keypad to start with: the setting's SIM, else the Android phone's default ("Ask every
+    /// time" too: the Keypad shows its SIM, which is already the choice), else the one called with last, else the first.
+    static func keypadStart(_ setting: CallSimSetting, phoneDefault: Int?, last: Int? = nil, sims: [Int]) -> Int? {
         if case .sim(let s) = setting.effective(sims: sims) { return s }
-        return phoneDefault
+        if sims.count < 2 || phoneDefault.map(sims.contains) == true { return phoneDefault }
+        return last.flatMap { sims.contains($0) ? $0 : nil } ?? sims.first
     }
 }
 
@@ -89,7 +92,9 @@ extension AppModel {
     }
 
     /// The SIM the Keypad starts on.
-    var keypadSim: Int? { CallSim.keypadStart(.saved, phoneDefault: status?.defaultSub, sims: sims.map(\.sub)) }
+    var keypadSim: Int? {
+        CallSim.keypadStart(.saved, phoneDefault: status?.defaultSub, last: data.recents.first { $0.type == 2 && $0.sub != nil }?.sub, sims: sims.map(\.sub))
+    }
 
     /// A SIM as the setting and the dialog name it: "SIM 1 · Personal".
     func simLabel(_ sim: SimInfo) -> String {

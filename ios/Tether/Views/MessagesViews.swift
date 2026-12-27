@@ -16,6 +16,8 @@ struct MessagesView: View {
     @State private var folder = MessageFolder.inbox
     @State private var unreadOnly = false
     @State private var draftsOnly = false
+    /// Edit Pins.
+    @State private var pinning = false
     @State private var managing = false
     @State private var showStarred = false
     @State private var confirmDeleteSelected = false
@@ -28,6 +30,11 @@ struct MessagesView: View {
         if unreadOnly { return all.filter { $0.unread > 0 } }
         if draftsOnly { return all.filter { !draft($0).isEmpty } }
         return all
+    }
+
+    /// The circles stand on top of the plain list only: a filter, a search and selecting show every conversation as a row.
+    private var pins: [Conversation] {
+        folder == .inbox && !unreadOnly && !draftsOnly && !selecting && search.isEmpty ? model.pinned(model.conversations.filter { !$0.spam }) : []
     }
 
     /// A sender without a number cannot be written to.
@@ -94,7 +101,15 @@ struct MessagesView: View {
         }
     }
 
+    @ViewBuilder private func pinButton(_ c: Conversation) -> some View {
+        if !c.spam {
+            let on = model.isPinned(c.address)
+            Button { withAnimation { model.setPinned(c.address, !on) } } label: { Label(on ? "Unpin" : "Pin", systemImage: on ? "pin.slash" : "pin") }
+        }
+    }
+
     @ViewBuilder private func conversationMenu(_ c: Conversation) -> some View {
+        pinButton(c)
         muteButton(c)
         spamButton(c)
         if model.isBlocked(c.address) {
@@ -127,9 +142,18 @@ struct MessagesView: View {
                         .accessibilityIdentifier("searchHit.\(m.id)")
                     }
                 } else {
-                    let rows = visibleConversations
+                    let top = pins, up = Set(top.map(\.thread)), rows = visibleConversations.filter { !up.contains($0.thread) }
+                    if !top.isEmpty {
+                        PinnedGrid(pins: top, editing: pinning, open: { path = [$0] }) { conversationMenu($0) }
+                            .listRowInsets(EdgeInsets(top: 12, leading: 0, bottom: 6, trailing: 0))
+                            .listRowSeparator(.hidden).listRowBackground(Color.clear)
+                    }
                     ForEach(rows) { c in
                         NavigationLink(value: c.thread) { ConversationRow(conversation: c, draft: draftsOnly ? draft(c) : nil) }.ownChevron()
+                            .disabled(pinning)
+                            .overlay(alignment: .trailing) {
+                                if pinning { PinButton { withAnimation { model.setPinned(c.address, true) } }.accessibilityIdentifier("pin.add.\(c.thread)") }
+                            }
                             // On the link, not inside its label, where the list does not see them.
                             .listRowInsets(EdgeInsets(top: 0, leading: 7.7, bottom: 0, trailing: 20))
                             .listRowSeparator(c.thread == rows.first?.thread ? .hidden : .automatic, edges: .top)
@@ -139,7 +163,7 @@ struct MessagesView: View {
                                     Button { model.markRead(threads: [c.thread]) } label: { Label("Read", systemImage: "envelope.open") }
                                         .tint(.blue)
                                 }
-                                if c.spam { spamButton(c).tint(.green) }
+                                if c.spam { spamButton(c).tint(.green) } else { pinButton(c).tint(.yellow) }
                             }
                             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                                 Button(role: .destructive) { deleting = c } label: { Label("Delete", systemImage: "trash") }
@@ -212,11 +236,15 @@ struct MessagesView: View {
                             selection = all ? [] : Set(visibleConversations.map(\.thread))
                         }
                         .accessibilityIdentifier("messages.selectAll")
-                    } else if folder != .deleted {
+                    } else if folder != .deleted && !pinning {
                         HStack(spacing: 14) {
                         Menu {
                             Button { startSelecting() } label: { Label("Select Messages", systemImage: "checkmark.circle") }
                                 .disabled(visibleConversations.isEmpty)
+                            if folder == .inbox && !unreadOnly && !draftsOnly {
+                                Button { hideKeyboard(); search = ""; withAnimation { pinning = true } } label: { Label("Edit Pins", systemImage: "pin") }
+                                    .disabled(visibleConversations.isEmpty)
+                            }
                             Button { model.markAllRead(spam: folder == .spam) } label: { Label("Read All", systemImage: "envelope.open") }
                                 .disabled(!visibleConversations.contains { $0.unread > 0 })
                         } label: { Text("Edit").fontWeight(.medium) }
@@ -229,13 +257,16 @@ struct MessagesView: View {
                     if selecting {
                         Button { finishSelecting() } label: { Text("Done").fontWeight(.semibold) }
                             .accessibilityIdentifier("messages.done")
+                    } else if pinning {
+                        Button { withAnimation { pinning = false } } label: { Text("Done").fontWeight(.semibold) }
+                            .accessibilityIdentifier("messages.pinsDone")
                     } else {
                         MessagesFilterMenu(folder: $folder, unreadOnly: $unreadOnly, draftsOnly: $draftsOnly,
                                            starred: { showStarred = true }, manage: { managing = true })
                     }
                 }
                 ToolbarItem(placement: .navigationBarTrailing) {
-                    if !selecting {
+                    if !selecting && !pinning {
                         Button { hideKeyboard(); composing = true } label: { Image(systemName: "square.and.pencil") }
                             .tint(.primary)
                             .disabled(!model.linkState.isConnected)
@@ -276,7 +307,7 @@ struct MessagesView: View {
                 .environment(\.appModel, AppModel.shared).environment(\.router, Router.shared)
             }
             .onChangeCompat(of: router.openThread) { t in
-                if let t { finishSelecting(); path = [t]; router.openThread = nil }
+                if let t { finishSelecting(); pinning = false; path = [t]; router.openThread = nil }
             }
             // "Send message" on a number inside a bubble: its conversation, or a new one.
             .onChangeCompat(of: router.composeTo) { n in
@@ -390,6 +421,7 @@ struct ThreadView: View {
     @Environment(\.dismiss) private var dismiss
     @FocusState private var focused: Bool
     @State private var stickers = false
+    @ObservedObject private var backgrounds = ChatBackgrounds.shared
 
     private var address: String { model.messages(thread: thread).last?.addr ?? "" }
 
@@ -471,6 +503,7 @@ struct ThreadView: View {
         let shown = window
         let chosen = shown.filter { picked.contains($0.id) }
         let allChosen = !shown.isEmpty && chosen.count == shown.count
+        let look = backgrounds.of(address), tone = look.map(ChatTone.init)
         ScrollViewReader { proxy in
             ScrollView {
                 // SimBridge: a plain stack for ordinary conversations. A lazy one, anchored at the bottom, sometimes drew
@@ -485,7 +518,7 @@ struct ThreadView: View {
                             Label("Earlier messages", systemImage: "arrow.up.circle")
                                 .font(.v(.footnote).weight(.medium))
                                 .padding(.horizontal, 14).padding(.vertical, 7)
-                                .background(Color(.tertiarySystemFill), in: Capsule())
+                                .background(tone == nil ? Color(.tertiarySystemFill) : Color(.systemGray5), in: Capsule())
                         }
                         .buttonStyle(.plain)
                         .padding(.vertical, 10)
@@ -493,7 +526,7 @@ struct ThreadView: View {
                     }
                     ForEach(rows(window)) { r in
                         if let h = r.header {
-                            Text(h).font(.v(.caption2).weight(.medium)).foregroundStyle(.secondary)
+                            Text(h).font(.v(.caption2).weight(.medium)).chatNote(tone)
                                 .padding(.top, 14).padding(.bottom, 6)
                         }
                         Bubble(message: r.message, tail: r.tail, reactions: reacted.reactions[r.message.id] ?? [],
@@ -509,7 +542,8 @@ struct ThreadView: View {
                             .id(r.message.id)
                         if let st = r.status {
                             Text(st).font(.v(.caption2).weight(r.failed ? .semibold : .regular))
-                                .foregroundStyle(r.failed ? Color.red : Color.secondary)
+                                .foregroundStyle(r.failed ? Color.red : tone?.letters ?? Color.secondary)
+                                .shadow(color: tone == .dark ? .black.opacity(0.35) : .clear, radius: 3)
                                 .frame(maxWidth: .infinity, alignment: .trailing)
                                 .padding(.trailing, 6).padding(.top, -4).padding(.bottom, 8)
                         }
@@ -521,6 +555,7 @@ struct ThreadView: View {
                 .padding(.horizontal, 14).padding(.vertical, 8)
             }
             .accessibilityIdentifier("thread.transcript")
+            .environment(\.chatTone, tone)
             .bottomAnchoredCompat(proxy, last: reacted.messages.isEmpty ? nil : ThreadView.endID)
             .task(id: thread) {
                 // Once laid out, show the newest message (also when the stack's first pass measured it short).
@@ -554,8 +589,10 @@ struct ThreadView: View {
         .safeAreaInset(edge: .top, spacing: 0) {
             if #available(iOS 26, *), !selecting { threadHeader(name) }
         }
+        // Behind the bar, the composer and the keyboard too: it does not move when they come and go.
+        .background { if let look { ChatBackdrop(look: look).ignoresSafeArea(.all).accessibilityElement().accessibilityIdentifier("thread.background") } }
         .sheet(isPresented: $info) {
-            CallerInfoSheet(number: address).environment(\.appModel, AppModel.shared).environment(\.router, Router.shared)
+            ConversationSheet(address: address).environment(\.appModel, AppModel.shared).environment(\.router, Router.shared)
         }
         .navigationBarBackButtonHidden(selecting)
         // Like Messages: no tab bar inside a conversation (it sat under the composer and the keyboard).
@@ -759,6 +796,8 @@ struct BubbleShape: Shape {
 
 struct Bubble: View {
     @Environment(\.layoutDirection) private var direction
+    @Environment(\.chatTone) private var tone
+    @Environment(\.colorScheme) private var scheme
     @Environment(\.appModel) private var model
     let message: Sms
     var tail = true
@@ -779,6 +818,11 @@ struct Bubble: View {
     private struct PendingReaction {
         let text: String
         let preview: String
+    }
+
+    /// The other side's bubble: on a background a little of it shines through.
+    static func incoming(_ tone: ChatTone?, _ scheme: ColorScheme) -> Color {
+        tone == nil ? Color(.systemGray5) : scheme == .dark ? Color(white: 0.15).opacity(0.84) : Color.white.opacity(0.88)
     }
 
     /// Only texts that reached or left the Android phone can be quoted.
@@ -821,7 +865,7 @@ struct Bubble: View {
                     .tint(mine ? .white : Color("AccentColor"))
                     .padding(.horizontal, 13).padding(.vertical, 8)
                     .foregroundStyle(mine ? .white : .primary)
-                    .background(mine ? Color.green : Color(.systemGray5), in: BubbleShape(mine: onRight, tail: tail))
+                    .background(mine ? Color.green : Self.incoming(tone, scheme), in: BubbleShape(mine: onRight, tail: tail))
                     .contentShape(.contextMenuPreview, BubbleShape(mine: onRight, tail: false))
                     .environment(\.openURL, OpenURLAction { url in handle(url) })
                     // Double tap, as in Messages; simultaneous so links in the bubble keep working.
@@ -847,7 +891,7 @@ struct Bubble: View {
                     Label("Copy code \(code)", systemImage: "doc.on.doc")
                         .font(.v(.caption).weight(.semibold))
                         .padding(.horizontal, 10).padding(.vertical, 5)
-                        .background(Color(.tertiarySystemFill), in: Capsule())
+                        .background(tone == nil ? Color(.tertiarySystemFill) : Self.incoming(tone, scheme), in: Capsule())
                 }
                 .buttonStyle(.plain)
                 .padding(.leading, 8)

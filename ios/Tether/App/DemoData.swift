@@ -120,6 +120,15 @@ extension AppModel {
             var look = PersonPicture.Look.suggestions[4]; look.emoji = "🎧"
             setPicture(.set(PictureDraft(picture: PersonPicture(look: look), avatar: look.image(name: ""))), id: 1, name: "Daniel Brooks", phones: [Phone(n: "+15550102")])
         }
+        // -TetherDemoPins: the first conversations pinned.
+        if args.contains("-TetherDemoPins") {
+            for c in conversations.filter({ !$0.spam }).prefix(5) { setPinned(c.address, true) }
+        }
+        // -TetherDemoBackground <kind> [style]: behind the conversation with Sara.
+        if let i = args.firstIndex(of: "-TetherDemoBackground"), i + 1 < args.count, let kind = ChatBackground.Kind(rawValue: args[i + 1]) {
+            let style = i + 2 < args.count ? Int(args[i + 2]) ?? 0 : 0, photo = kind == .photo ? PhotoShot.demo.original : nil
+            ChatBackgrounds.shared.set(ChatBackground(kind: kind, style: style, bright: photo.map(ChatPhoto.isBright)), picture: photo, for: "+15550101")
+        }
         // -TetherDemoWallpaper: a made-up wallpaper behind calls.
         if args.contains("-TetherDemoWallpaper") { Task { await CallBackground.shared.choose(CallBackground.demo) } }
         // -TetherDemoMessages opens the Messages tab, -TetherDemoThread the first conversation,

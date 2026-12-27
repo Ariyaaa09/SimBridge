@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.6.0 — 2026-12-27
+
+- iPhone: a call with somebody who has no poster shows the owner's wallpaper, blurred, as the iPhone's own calls do, in
+  place of the violet. iOS lets no app read the wallpaper: its photo is chosen once in Settings › Call Background, where
+  Use My Wallpaper goes back to the violet. Only the blurred picture is kept, on the iPhone.
+- Shortcuts: the action Set Call Background takes a photo.
+- iPhone: conversations can be pinned: up to nine circles on top of Messages with the newest unread text in a bubble. A
+  swipe, holding a conversation or Edit › Edit Pins pins it; in Edit Pins a finger moves them.
+- iPhone: a background for each conversation (its name › Backgrounds): a photo in four styles, two colours, or a moving
+  sky, water or aurora. Only this iPhone shows it. Still with Reduce Motion or Low Power Mode.
+
 ## 2.5.0 — 2026-12-26
 
 - iPhone: posters as the iPhone makes them (a contact's Edit › Photo › Poster › Customize). The person is found in the photo,

@@ -78,7 +78,7 @@ jobs:
           mkdir -p ../out
           for i in 1 2; do
             TEST_RUNNER_SHOTS="$(cd ../out && pwd)" xcodebuild -project Tether.xcodeproj -scheme TetherUI -destination "id=$dev" -derivedDataPath build -skipMacroValidation \
-              CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS=$(uname -m) test-without-building ${{ github.event.inputs.only && format('-only-testing:TetherUITests/{0}', github.event.inputs.only) || '-only-testing:TetherUITests/CallBackgroundUITests -only-testing:TetherUITests/PosterUITests -only-testing:TetherUITests/FoldersUITests -only-testing:TetherUITests/CallScreenUITests' }} > ui$i.txt 2>&1 || true
+              CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS=$(uname -m) test-without-building ${{ github.event.inputs.only && format('-only-testing:TetherUITests/{0}', github.event.inputs.only) || '-only-testing:TetherUITests/PinsUITests -only-testing:TetherUITests/CallBackgroundUITests -only-testing:TetherUITests/PosterUITests -only-testing:TetherUITests/FoldersUITests -only-testing:TetherUITests/CallScreenUITests' }} > ui$i.txt 2>&1 || true
             grep -E "error|Test Case|Executed|Failed|Timed|[Tt]imeout" ui$i.txt | grep -v IDELaunchParameters | cut -c1-400 | tail -60 | tee ../out/uitests.txt
             grep -q 'Test Case' ui$i.txt && break
           done

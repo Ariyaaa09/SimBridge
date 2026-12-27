@@ -1385,6 +1385,7 @@ enum AppReset {
         UserDefaults.standard.synchronize()
         LinkJournal.shared.clear()
         CallBackground.shared.remove()
+        ChatBackgrounds.shared.removeAll()
         UNUserNotificationCenter.current().removeAllDeliveredNotifications()
         UNUserNotificationCenter.current().removeAllPendingNotificationRequests()
         UIApplication.shared.applicationIconBadgeNumber = 0

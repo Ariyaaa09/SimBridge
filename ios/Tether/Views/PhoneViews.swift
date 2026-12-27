@@ -447,19 +447,6 @@ enum KeyTone {
     }
 }
 
-/// The (i) of a call: the contact's card, or for an unknown number what can be done with it, and its calls.
-struct CallerInfoSheet: View {
-    @Environment(\.dismiss) private var dismiss
-    let number: String
-
-    var body: some View {
-        NavigationStack {
-            CallerCard(number: number, leave: { dismiss() })
-                .toolbar { ToolbarItem(placement: .cancellationAction) { Button { dismiss() } label: { Text("Done").fontWeight(.medium).foregroundStyle(.white) } } }
-        }
-    }
-}
-
 /// The card behind a number: the contact's, or one for a number nobody saved.
 struct CallerCard: View {
     @Environment(\.appModel) private var model

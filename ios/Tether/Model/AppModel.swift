@@ -88,6 +88,10 @@ final class AppModel {
         : (UserDefaults.standard.array(forKey: "register.favourites") as? [NSNumber] ?? []).map(\.int64Value) {
         didSet { if !AppModel.demoMode && !AppModel.runningTests { UserDefaults.standard.set(favouriteOrder.map { NSNumber(value: $0) }, forKey: "register.favourites") } }
     }
+    /// The pinned conversations by person, in their order (Pins).
+    var pins: [String] = AppModel.demoMode || AppModel.runningTests ? [] : UserDefaults.standard.stringArray(forKey: AppModel.pinsKey) ?? [] {
+        didSet { if pins != oldValue && !AppModel.demoMode && !AppModel.runningTests { UserDefaults.standard.set(pins, forKey: AppModel.pinsKey) } }
+    }
     @PerceptionIgnored private var adAnswers: [Int64: (body: Int, ad: Bool)] = [:]
     @PerceptionIgnored private var restoreWait: Task<Void, Never>?
     @PerceptionIgnored var siriNames: Int?
@@ -262,7 +266,7 @@ final class AppModel {
             guard let last = msgs.max(by: { $0.date < $1.date }) else { return nil }
             let seen = data.readUpTo[thread] ?? 0
             let unread = msgs.filter { $0.incoming && !$0.read && $0.id > seen }.count
-            let inSpam = SpamRule.isSpam(msgs, choices: spam, known: name(for: last.addr) != nil, seen: seen, isAd: { self.isAd($0) })
+            let inSpam = SpamRule.isSpam(msgs, choices: spam, known: name(for: last.addr) != nil || isPinned(last.addr), seen: seen, isAd: { self.isAd($0) })
             return Conversation(thread: thread, address: last.addr, last: last, unread: unread, spam: inSpam)
         }.sorted { $0.last.date > $1.last.date }
     }
@@ -411,6 +415,12 @@ final class AppModel {
     }
 
     func deleteConversation(_ thread: Int64) {
+        let person = data.sms.first { $0.thread == thread }.map { SpamChoices.key($0.addr) }
+        deleteTexts(of: thread)
+        if let person { dropPinIfGone(person) }
+    }
+
+    private func deleteTexts(of thread: Int64) {
         // A conversation that only exists here (texts still waiting to be sent) needs no phone.
         if (thread < 0 && !SharedThreads.isVirtual(thread)) || !data.sms.contains(where: { $0.thread == thread && $0.id > 0 }) {
             applyDeleted(ids: [], thread: thread); return
@@ -584,7 +594,8 @@ final class AppModel {
         smsIndex = [:]; pendingSms = [:]; incrementalSync = false
         net = nil; netPending = nil; ussdResult = nil; ussdPending = false; finding = false; phoneToolError = nil
         ussdLines = []; ussdSessionOpen = false; showUssd = false
-        spam = SpamChoices(); adAnswers = [:]; favouriteOrder = []; restoreWait?.cancel()
+        spam = SpamChoices(); adAnswers = [:]; favouriteOrder = []; pins = []; restoreWait?.cancel()
+        ChatBackgrounds.shared.removeAll()
         lastError = nil; selftest = nil; syncing = false; openThread = nil
         importTimeout?.cancel(); contactImport = nil
         extensions.linkDown(); extensionPort.isUp = false; extensionLine = nil
